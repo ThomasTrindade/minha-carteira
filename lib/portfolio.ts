@@ -3,8 +3,14 @@ export type Position = {
   ticker: string;
   quantity: number;
   averagePrice: number;
-  quote: number;
+  quote: number | null;
 };
+
+export function hasQuote(
+  position: Position,
+): position is Position & { quote: number } {
+  return position.quote !== null;
+}
 
 export type PositionMetrics = {
   invested: number;
@@ -18,14 +24,6 @@ export type PortfolioSummary = {
   current: number;
   result: number;
   returnRate: number;
-};
-
-const fictionalQuotes: Record<string, number> = {
-  PETR4: 36.8,
-  VALE3: 61.15,
-  ITUB4: 31.2,
-  WEGE3: 41.1,
-  BBDC4: 13.4,
 };
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
@@ -46,10 +44,6 @@ function roundMoney(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-export function getFictionalQuote(ticker: string, averagePrice: number) {
-  return fictionalQuotes[ticker] ?? averagePrice;
-}
-
 export function getVariation(quote: number, averagePrice: number) {
   if (averagePrice === 0) {
     return 0;
@@ -66,8 +60,14 @@ export function getReturnRate(result: number, invested: number) {
   return result / invested;
 }
 
-export function getPositionMetrics(position: Position): PositionMetrics {
-  const invested = roundMoney(position.quantity * position.averagePrice);
+export function getInvestedValue(position: Position) {
+  return roundMoney(position.quantity * position.averagePrice);
+}
+
+export function getPositionMetrics(
+  position: Position & { quote: number },
+): PositionMetrics {
+  const invested = getInvestedValue(position);
   const current = roundMoney(position.quantity * position.quote);
 
   return {
@@ -78,7 +78,9 @@ export function getPositionMetrics(position: Position): PositionMetrics {
   };
 }
 
-export function getPortfolioSummary(items: Position[]): PortfolioSummary {
+export function getPortfolioSummary(
+  items: Array<Position & { quote: number }>,
+): PortfolioSummary {
   const totals = items.reduce(
     (summary, position) => {
       const metrics = getPositionMetrics(position);

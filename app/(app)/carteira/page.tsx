@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { AddPositionForm } from "@/app/(app)/carteira/add-position-form";
 import { DeletePositionButton } from "@/app/(app)/carteira/delete-position-button";
+import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
 import { getUserPositions } from "@/lib/positions";
 import {
   formatCurrency,
   formatQuantity,
   getPositionMetrics,
+  hasQuote,
 } from "@/lib/portfolio";
 import { Suspense } from "react";
 
@@ -15,17 +17,18 @@ export const metadata: Metadata = {
 };
 
 async function CarteiraContent() {
-  const positions = await getUserPositions();
+  const { positions, quotesFallback } = await getUserPositions();
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Carteira</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Quantidade e preço médio vêm da sua carteira. A cotação ainda é
-          fictícia.
+          Quantidade e preço médio vêm da sua carteira. A cotação vem do
+          mercado, com atraso.
         </p>
       </div>
+      <QuotesFallbackNotice show={quotesFallback} />
       <AddPositionForm />
       <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
         <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
@@ -52,7 +55,13 @@ async function CarteiraContent() {
               </tr>
             ) : (
               positions.map((position) => {
-                const metrics = getPositionMetrics(position);
+                const quoted = hasQuote(position);
+                const metrics = quoted ? getPositionMetrics(position) : null;
+                const missingQuote = (
+                  <span className="text-zinc-500 dark:text-zinc-400">
+                    Sem cotação
+                  </span>
+                );
 
                 return (
                   <tr
@@ -67,13 +76,17 @@ async function CarteiraContent() {
                       {formatCurrency(position.averagePrice)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
-                      {formatCurrency(position.quote)}
+                      {quoted ? formatCurrency(position.quote) : missingQuote}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
-                      <ResultText value={metrics.result} />
+                      {metrics ? <ResultText value={metrics.result} /> : missingQuote}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
-                      <ResultText value={metrics.variation} format="percent" />
+                      {metrics ? (
+                        <ResultText value={metrics.variation} format="percent" />
+                      ) : (
+                        missingQuote
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <DeletePositionButton id={position.id} />

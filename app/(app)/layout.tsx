@@ -47,6 +47,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {children}
       </main>
+      <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+        <p className="mx-auto w-full max-w-5xl px-4 py-3 text-xs text-zinc-500 sm:px-6 dark:text-zinc-400">
+          cotações com atraso, apenas informativo
+        </p>
+      </footer>
     </div>
   );
 }

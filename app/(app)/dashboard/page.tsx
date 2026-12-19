@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
 import { ResultText } from "@/components/result-text";
-import {
-  formatCurrency,
-  getPortfolioSummary,
-  getPositions,
-} from "@/lib/portfolio";
-import { requireUser } from "@/lib/supabase/auth";
+import { getUserPositions } from "@/lib/positions";
+import { formatCurrency, getPortfolioSummary } from "@/lib/portfolio";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
@@ -13,8 +9,7 @@ export const metadata: Metadata = {
 };
 
 async function DashboardContent() {
-  await requireUser();
-  const positions = getPositions();
+  const positions = await getUserPositions();
   const summary = getPortfolioSummary(positions);
 
   const cards = [
@@ -26,7 +21,7 @@ async function DashboardContent() {
     {
       label: "Valor atual",
       value: formatCurrency(summary.current),
-      detail: "Quantidade × cotação",
+      detail: "Quantidade × cotação fictícia",
     },
   ];
 
@@ -35,7 +30,8 @@ async function DashboardContent() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Painel</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          {positions.length} posições na carteira fictícia.
+          {positions.length}{" "}
+          {positions.length === 1 ? "posição" : "posições"} na carteira.
         </p>
       </div>
       <section className="grid gap-4 md:grid-cols-3">

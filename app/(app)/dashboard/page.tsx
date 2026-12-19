@@ -5,12 +5,15 @@ import {
   getPortfolioSummary,
   getPositions,
 } from "@/lib/portfolio";
+import { requireUser } from "@/lib/supabase/auth";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "Painel",
 };
 
-export default function DashboardPage() {
+async function DashboardContent() {
+  await requireUser();
   const positions = getPositions();
   const summary = getPortfolioSummary(positions);
 
@@ -68,5 +71,19 @@ export default function DashboardPage() {
         </article>
       </section>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Carregando painel...
+        </p>
+      }
+    >
+      <DashboardContent />
+    </Suspense>
   );
 }

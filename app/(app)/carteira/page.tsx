@@ -6,12 +6,15 @@ import {
   getPositionMetrics,
   getPositions,
 } from "@/lib/portfolio";
+import { requireUser } from "@/lib/supabase/auth";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "Carteira",
 };
 
-export default function CarteiraPage() {
+async function CarteiraContent() {
+  await requireUser();
   const positions = getPositions();
 
   return (
@@ -66,5 +69,19 @@ export default function CarteiraPage() {
         </table>
       </div>
     </div>
+  );
+}
+
+export default function CarteiraPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Carregando carteira...
+        </p>
+      }
+    >
+      <CarteiraContent />
+    </Suspense>
   );
 }

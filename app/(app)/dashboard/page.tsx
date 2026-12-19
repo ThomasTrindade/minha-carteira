@@ -59,8 +59,11 @@ export default function DashboardPage() {
           <p className="mt-3 text-2xl font-semibold tracking-tight">
             <ResultText value={summary.result} />
           </p>
+          <p className="mt-2 text-sm font-medium">
+            <ResultText value={summary.returnRate} format="percent" />
+          </p>
           <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-            Valor atual − valor investido
+            Rentabilidade total · valor atual − valor investido
           </p>
         </article>
       </section>

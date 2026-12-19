@@ -23,7 +23,7 @@ export default function CarteiraPage() {
         </p>
       </div>
       <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+        <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
           <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">Ticker</th>
@@ -31,6 +31,7 @@ export default function CarteiraPage() {
               <th className="px-4 py-3 text-right font-medium">Preço médio</th>
               <th className="px-4 py-3 text-right font-medium">Cotação</th>
               <th className="px-4 py-3 text-right font-medium">Resultado</th>
+              <th className="px-4 py-3 text-right font-medium">Variação</th>
             </tr>
           </thead>
           <tbody>
@@ -54,6 +55,9 @@ export default function CarteiraPage() {
                   </td>
                   <td className="px-4 py-3 text-right font-medium">
                     <ResultText value={metrics.result} />
+                  </td>
+                  <td className="px-4 py-3 text-right font-medium">
+                    <ResultText value={metrics.variation} format="percent" />
                   </td>
                 </tr>
               );

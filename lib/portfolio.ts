@@ -9,6 +9,14 @@ export type PositionMetrics = {
   invested: number;
   current: number;
   result: number;
+  variation: number;
+};
+
+export type PortfolioSummary = {
+  invested: number;
+  current: number;
+  result: number;
+  returnRate: number;
 };
 
 const positions: Position[] = [
@@ -26,12 +34,35 @@ const currencyFormatter = new Intl.NumberFormat("pt-BR", {
 
 const quantityFormatter = new Intl.NumberFormat("pt-BR");
 
+const percentFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "percent",
+  signDisplay: "exceptZero",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 function roundMoney(value: number) {
   return Math.round(value * 100) / 100;
 }
 
 export function getPositions(): Position[] {
   return positions;
+}
+
+export function getVariation(quote: number, averagePrice: number) {
+  if (averagePrice === 0) {
+    return 0;
+  }
+
+  return (quote - averagePrice) / averagePrice;
+}
+
+export function getReturnRate(result: number, invested: number) {
+  if (invested === 0) {
+    return 0;
+  }
+
+  return result / invested;
 }
 
 export function getPositionMetrics(position: Position): PositionMetrics {
@@ -42,13 +73,14 @@ export function getPositionMetrics(position: Position): PositionMetrics {
     invested,
     current,
     result: roundMoney(current - invested),
+    variation: getVariation(position.quote, position.averagePrice),
   };
 }
 
 export function getPortfolioSummary(
   items: Position[] = getPositions(),
-): PositionMetrics {
-  return items.reduce<PositionMetrics>(
+): PortfolioSummary {
+  const totals = items.reduce(
     (summary, position) => {
       const metrics = getPositionMetrics(position);
 
@@ -60,6 +92,11 @@ export function getPortfolioSummary(
     },
     { invested: 0, current: 0, result: 0 },
   );
+
+  return {
+    ...totals,
+    returnRate: getReturnRate(totals.result, totals.invested),
+  };
 }
 
 export function formatCurrency(value: number) {
@@ -76,4 +113,8 @@ export function formatResult(value: number) {
 
 export function formatQuantity(value: number) {
   return quantityFormatter.format(value);
+}
+
+export function formatPercent(value: number) {
+  return percentFormatter.format(value);
 }

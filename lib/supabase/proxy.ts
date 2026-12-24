@@ -60,7 +60,9 @@ export async function updateSession(request: NextRequest) {
   const isAuthPage =
     pathname.startsWith("/login") || pathname.startsWith("/cadastro");
   const isProtectedPage =
-    pathname.startsWith("/dashboard") || pathname.startsWith("/carteira");
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/carteira") ||
+    pathname.startsWith("/ativo");
 
   if (!user && isProtectedPage) {
     return redirectWithSessionCookies(request, supabaseResponse, "/login");

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AddPositionForm } from "@/app/(app)/carteira/add-position-form";
 import { DeletePositionButton } from "@/app/(app)/carteira/delete-position-button";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
@@ -68,7 +69,14 @@ async function CarteiraContent() {
                     key={position.id}
                     className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-900"
                   >
-                    <td className="px-4 py-3 font-semibold">{position.ticker}</td>
+                    <td className="px-4 py-3 font-semibold">
+                      <Link
+                        href={`/ativo/${position.ticker}`}
+                        className="text-emerald-700 hover:underline dark:text-emerald-400"
+                      >
+                        {position.ticker}
+                      </Link>
+                    </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {formatQuantity(position.quantity)}
                     </td>

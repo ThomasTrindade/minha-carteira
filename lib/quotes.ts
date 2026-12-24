@@ -1,5 +1,11 @@
 import "server-only";
 
+import {
+  dedupeBrapi,
+  isBrapiRateLimited,
+  markBrapiRateLimited,
+} from "@/lib/brapi-queue";
+
 const BRAPI_QUOTE_URL = "https://brapi.dev/api/v2/stocks/quote";
 const REQUEST_TIMEOUT_MS = 8_000;
 const QUOTE_REVALIDATE_SECONDS = 1800;
@@ -22,17 +28,6 @@ type BrapiQuoteItem = {
 type BrapiQuoteResponse = {
   results?: BrapiQuoteItem[];
 };
-
-let queue: Promise<void> = Promise.resolve();
-
-function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(task, task);
-  queue = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
-}
 
 function uniqueTickers(tickers: string[]) {
   const seen = new Set<string>();
@@ -69,6 +64,10 @@ async function requestQuote(ticker: string): Promise<number> {
     throw new Error("BRAPI_TOKEN ausente");
   }
 
+  if (isBrapiRateLimited()) {
+    throw new Error(`brapi 429 em cooldown para ${ticker}`);
+  }
+
   const url = `${BRAPI_QUOTE_URL}?symbols=${encodeURIComponent(ticker)}`;
   const response = await fetch(url, {
     headers: {
@@ -77,6 +76,11 @@ async function requestQuote(ticker: string): Promise<number> {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     next: { revalidate: QUOTE_REVALIDATE_SECONDS },
   });
+
+  if (response.status === 429) {
+    markBrapiRateLimited();
+    throw new Error(`brapi 429 para ${ticker}`);
+  }
 
   if (!response.ok) {
     throw new Error(`brapi ${response.status} para ${ticker}`);
@@ -120,7 +124,9 @@ async function loadQuotes(tickers: string[]): Promise<QuotesResult> {
 
   for (const ticker of unique) {
     try {
-      quotes[ticker] = await requestQuote(ticker);
+      quotes[ticker] = await dedupeBrapi(`quote:${ticker}`, () =>
+        requestQuote(ticker),
+      );
       console.info(`[brapi] cotação: ${ticker}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "erro desconhecido";
@@ -136,5 +142,5 @@ async function loadQuotes(tickers: string[]): Promise<QuotesResult> {
 }
 
 export async function getQuotes(tickers: string[]): Promise<QuotesResult> {
-  return enqueue(() => loadQuotes(tickers));
+  return loadQuotes(tickers);
 }

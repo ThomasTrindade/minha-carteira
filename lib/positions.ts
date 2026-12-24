@@ -21,6 +21,30 @@ function toNumber(value: number | string) {
   return typeof value === "number" ? value : Number(value);
 }
 
+export async function userHasTicker(ticker: string): Promise<boolean> {
+  const claims = await requireUser();
+  const userId = claims.sub;
+
+  if (!userId) {
+    return false;
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("posicoes")
+    .select("id")
+    .eq("ticker", ticker)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Falha ao consultar posição:", error.code, error.message);
+    throw new Error("Não foi possível carregar as posições.");
+  }
+
+  return data !== null;
+}
+
 export async function getUserPositions(): Promise<UserPortfolio> {
   const claims = await requireUser();
   const userId = claims.sub;

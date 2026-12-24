@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
+import { TICKER_PATTERN } from "@/lib/ticker";
 
 export type PositionFormState = {
   error?: string;
@@ -11,7 +12,6 @@ export type PositionFormState = {
   precoMedio?: string;
 };
 
-const TICKER_PATTERN = /^[A-Z]{4}\d{1,2}$/;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

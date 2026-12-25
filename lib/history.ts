@@ -11,9 +11,9 @@ import {
   prepareCandles,
   type Candle,
 } from "@/lib/candles";
-import { userHasTicker } from "@/lib/positions";
 import { isValidTicker, normalizeTicker } from "@/lib/ticker";
 import { requireUser } from "@/lib/supabase/auth";
+import { userCanAccessTicker } from "@/lib/watchlist";
 
 const BRAPI_HISTORY_URL = "https://brapi.dev/api/v2/stocks/historical";
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -22,7 +22,7 @@ const historyCacheFills = new Map<string, number>();
 export type HistoryResult =
   | { status: "ok"; candles: Candle[] }
   | { status: "unavailable" }
-  | { status: "not_in_portfolio" };
+  | { status: "not_in_list" };
 
 type BrapiHistoryPoint = {
   date?: number | string | null;
@@ -242,10 +242,10 @@ export async function getTickerHistory(rawTicker: string): Promise<HistoryResult
     return { status: "unavailable" };
   }
 
-  const inPortfolio = await userHasTicker(ticker);
+  const allowed = await userCanAccessTicker(ticker);
 
-  if (!inPortfolio) {
-    return { status: "not_in_portfolio" };
+  if (!allowed) {
+    return { status: "not_in_list" };
   }
 
   const fillsBefore = historyCacheFills.get(ticker) ?? 0;

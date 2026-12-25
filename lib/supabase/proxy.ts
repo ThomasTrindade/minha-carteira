@@ -62,6 +62,7 @@ export async function updateSession(request: NextRequest) {
   const isProtectedPage =
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/carteira") ||
+    pathname.startsWith("/mercado") ||
     pathname.startsWith("/ativo");
 
   if (!user && isProtectedPage) {

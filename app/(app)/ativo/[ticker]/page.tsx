@@ -39,10 +39,10 @@ async function AtivoContent({ params }: AtivoPageProps) {
       <div>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           <Link
-            href="/carteira"
+            href="/mercado"
             className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
           >
-            Carteira
+            Mercado
           </Link>
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{ticker}</h1>
@@ -55,8 +55,8 @@ async function AtivoContent({ params }: AtivoPageProps) {
         <CandleChart candles={history.candles} />
       ) : (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {history.status === "not_in_portfolio"
-            ? "Ativo não encontrado na sua carteira"
+          {history.status === "not_in_list"
+            ? "Ativo não encontrado na sua carteira ou watchlist"
             : "Histórico indisponível"}
         </p>
       )}

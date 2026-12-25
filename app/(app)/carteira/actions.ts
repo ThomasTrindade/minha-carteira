@@ -84,6 +84,7 @@ function validatePositionInput(formData: FormData) {
 function revalidatePortfolio() {
   revalidatePath("/carteira");
   revalidatePath("/dashboard");
+  revalidatePath("/mercado");
 }
 
 export async function addPosition(

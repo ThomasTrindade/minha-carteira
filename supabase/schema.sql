@@ -119,3 +119,185 @@ create trigger watchlist_limit_before_insert
   before insert on public.watchlist
   for each row
   execute function public.watchlist_enforce_limit();
+
+-- Operações. Se posicoes e watchlist já existem no projeto, rode só este bloco.
+-- Pode rodar de novo: a tabela, as policies e os triggers são recriados sem apagar operações.
+
+create table if not exists public.operacoes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid()
+    references auth.users (id) on delete cascade,
+  ticker text not null check (ticker ~ '^[A-Z]{4}[0-9]{1,2}$'),
+  tipo text not null check (tipo in ('compra', 'venda')),
+  quantidade numeric not null check (quantidade > 0),
+  preco numeric not null check (preco > 0),
+  data date not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists operacoes_user_id_ticker_data_idx
+  on public.operacoes (user_id, ticker, data);
+
+alter table public.operacoes enable row level security;
+
+revoke all on table public.operacoes from anon, authenticated;
+
+grant select, insert, update, delete on table public.operacoes to authenticated;
+
+drop policy if exists "operacoes_select_own" on public.operacoes;
+create policy "operacoes_select_own"
+  on public.operacoes
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "operacoes_insert_own" on public.operacoes;
+create policy "operacoes_insert_own"
+  on public.operacoes
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "operacoes_update_own" on public.operacoes;
+create policy "operacoes_update_own"
+  on public.operacoes
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "operacoes_delete_own" on public.operacoes;
+create policy "operacoes_delete_own"
+  on public.operacoes
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create or replace function public.operacoes_validar_linha()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if new.data > (timezone('America/Sao_Paulo', now()))::date then
+    raise exception 'operacao_data_futura'
+      using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.operacoes_validar_linha() from public, anon, authenticated;
+
+drop trigger if exists operacoes_validar_linha_before_write on public.operacoes;
+create trigger operacoes_validar_linha_before_write
+  before insert or update on public.operacoes
+  for each row
+  execute function public.operacoes_validar_linha();
+
+create or replace function public.operacoes_saldo_nao_negativo()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_user_id uuid;
+  v_ticker text;
+  v_lock_a text;
+  v_lock_b text;
+  v_saldo numeric;
+  r record;
+begin
+  if tg_op = 'DELETE' then
+    v_user_id := old.user_id;
+    v_ticker := old.ticker;
+  else
+    v_user_id := new.user_id;
+    v_ticker := new.ticker;
+  end if;
+
+  v_lock_a := 'operacoes:' || v_user_id::text || ':' || v_ticker;
+
+  if tg_op = 'UPDATE' and (old.user_id, old.ticker) is distinct from (new.user_id, new.ticker) then
+    v_lock_b := 'operacoes:' || old.user_id::text || ':' || old.ticker;
+
+    if v_lock_a < v_lock_b then
+      perform pg_advisory_xact_lock(hashtextextended(v_lock_a, 0));
+      perform pg_advisory_xact_lock(hashtextextended(v_lock_b, 0));
+    else
+      perform pg_advisory_xact_lock(hashtextextended(v_lock_b, 0));
+      perform pg_advisory_xact_lock(hashtextextended(v_lock_a, 0));
+    end if;
+  else
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_a, 0));
+  end if;
+
+  for v_user_id, v_ticker in
+    select distinct x.user_id, x.ticker
+    from (
+      select old.user_id as user_id, old.ticker as ticker
+      where tg_op in ('UPDATE', 'DELETE')
+      union
+      select new.user_id, new.ticker
+      where tg_op in ('INSERT', 'UPDATE')
+    ) as x
+  loop
+    v_saldo := 0;
+
+    for r in
+      select tipo, quantidade
+      from public.operacoes
+      where user_id = v_user_id
+        and ticker = v_ticker
+      order by data, created_at, id
+    loop
+      if r.tipo = 'compra' then
+        v_saldo := v_saldo + r.quantidade;
+      else
+        v_saldo := v_saldo - r.quantidade;
+      end if;
+
+      if v_saldo < 0 then
+        raise exception 'operacao_saldo_negativo'
+          using errcode = 'P0001';
+      end if;
+    end loop;
+  end loop;
+
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.operacoes_saldo_nao_negativo() from public, anon, authenticated;
+
+drop trigger if exists operacoes_saldo_after_write on public.operacoes;
+create trigger operacoes_saldo_after_write
+  after insert or update or delete on public.operacoes
+  for each row
+  execute function public.operacoes_saldo_nao_negativo();
+
+insert into public.operacoes (
+  user_id, ticker, tipo, quantidade, preco, data, created_at
+)
+select
+  p.user_id,
+  p.ticker,
+  'compra',
+  p.quantidade,
+  p.preco_medio,
+  (p.created_at at time zone 'America/Sao_Paulo')::date,
+  p.created_at
+from public.posicoes p
+where not exists (
+  select 1
+  from public.operacoes o
+  where o.user_id = p.user_id
+    and o.ticker = p.ticker
+);

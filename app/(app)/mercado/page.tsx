@@ -4,6 +4,7 @@ import { CandleChart } from "@/app/(app)/ativo/[ticker]/candle-chart";
 import { AddWatchlistForm } from "@/app/(app)/mercado/add-watchlist-form";
 import { MarketWorkspace } from "@/app/(app)/mercado/market-workspace";
 import { RemoveWatchlistButton } from "@/app/(app)/mercado/remove-watchlist-button";
+import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
 import { getMarketScreen } from "@/lib/market";
@@ -46,8 +47,8 @@ async function MercadoContent({ searchParams }: MercadoPageProps) {
       )}
       {screen.items.length === 0 ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Nenhum ativo ainda. Inclua um ticker na watchlist ou cadastre uma
-          posição na carteira.
+          Nenhum ativo ainda. Inclua um ticker na watchlist ou registre uma
+          compra no histórico.
         </p>
       ) : (
         <ul className="flex flex-col gap-1">
@@ -200,6 +201,7 @@ async function MercadoContent({ searchParams }: MercadoPageProps) {
           Acompanhe a carteira e a watchlist. Cotações com atraso.
         </p>
       </div>
+      <OperacoesSchemaNotice show={screen.operacoesUnavailable} />
       <QuotesFallbackNotice show={screen.quotesFallback} />
       <MarketWorkspace
         tickers={screen.items.map((item) => item.ticker)}

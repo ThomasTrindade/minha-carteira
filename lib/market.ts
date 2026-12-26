@@ -8,7 +8,7 @@ import {
   uniqueMarketTickers,
   type MarketListItem,
 } from "@/lib/market-list";
-import { getUserPositionRecords } from "@/lib/positions";
+import { getUserPositionRecordsWithStatus } from "@/lib/positions";
 import { getQuotes } from "@/lib/quotes";
 import { getUserWatchlist } from "@/lib/watchlist";
 import { getTickerHistory } from "@/lib/history";
@@ -20,6 +20,7 @@ export type MarketScreen = {
   selectedItem: MarketListItem | null;
   quotesFallback: boolean;
   watchlistUnavailable: boolean;
+  operacoesUnavailable: boolean;
   history:
     | { status: "ok"; candles: Candle[] }
     | { status: "unavailable" }
@@ -31,7 +32,8 @@ export type MarketScreen = {
 export async function getMarketScreen(
   rawTicker: string | string[] | undefined,
 ): Promise<MarketScreen> {
-  const positions = await getUserPositionRecords();
+  const { records: positions, unavailable: operacoesUnavailable } =
+    await getUserPositionRecordsWithStatus();
   const watchlist = await getUserWatchlist();
   const merged = mergeMarketList(positions, watchlist.items);
   const tickers = uniqueMarketTickers(merged);
@@ -65,6 +67,7 @@ export async function getMarketScreen(
       selectedItem,
       quotesFallback: false,
       watchlistUnavailable: watchlist.unavailable,
+      operacoesUnavailable,
       history: { status: "idle" },
       dailyVariation: null,
     };
@@ -80,6 +83,7 @@ export async function getMarketScreen(
     selectedItem,
     quotesFallback: items.some((item) => item.quote === null),
     watchlistUnavailable: watchlist.unavailable,
+    operacoesUnavailable,
     history:
       history.status === "ok"
         ? history

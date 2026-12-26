@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AddPositionForm } from "@/app/(app)/carteira/add-position-form";
-import { DeletePositionButton } from "@/app/(app)/carteira/delete-position-button";
+import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
 import { getUserPositions } from "@/lib/positions";
@@ -18,21 +17,28 @@ export const metadata: Metadata = {
 };
 
 async function CarteiraContent() {
-  const { positions, quotesFallback } = await getUserPositions();
+  const { positions, quotesFallback, operacoesUnavailable } =
+    await getUserPositions();
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Carteira</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Quantidade e preço médio vêm da sua carteira. A cotação vem do
-          mercado, com atraso.
+          Quantidade e preço médio vêm do histórico de operações. A cotação vem
+          do mercado, com atraso.{" "}
+          <Link
+            href="/historico"
+            className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Registrar compra ou venda
+          </Link>
         </p>
       </div>
+      <OperacoesSchemaNotice show={operacoesUnavailable} />
       <QuotesFallbackNotice show={quotesFallback} />
-      <AddPositionForm />
       <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
+        <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
           <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">Ticker</th>
@@ -41,17 +47,16 @@ async function CarteiraContent() {
               <th className="px-4 py-3 text-right font-medium">Cotação</th>
               <th className="px-4 py-3 text-right font-medium">Resultado</th>
               <th className="px-4 py-3 text-right font-medium">Variação</th>
-              <th className="px-4 py-3 text-right font-medium">Ações</th>
             </tr>
           </thead>
           <tbody>
             {positions.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={6}
                   className="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400"
                 >
-                  Nenhuma posição ainda. Adicione um ticker acima.
+                  Nenhuma posição ainda. Registre uma compra no histórico.
                 </td>
               </tr>
             ) : (
@@ -87,7 +92,11 @@ async function CarteiraContent() {
                       {quoted ? formatCurrency(position.quote) : missingQuote}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
-                      {metrics ? <ResultText value={metrics.result} /> : missingQuote}
+                      {metrics ? (
+                        <ResultText value={metrics.result} />
+                      ) : (
+                        missingQuote
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
                       {metrics ? (
@@ -95,9 +104,6 @@ async function CarteiraContent() {
                       ) : (
                         missingQuote
                       )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <DeletePositionButton id={position.id} />
                     </td>
                   </tr>
                 );

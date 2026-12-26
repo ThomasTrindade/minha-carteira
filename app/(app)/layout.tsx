@@ -26,6 +26,12 @@ async function AuthenticatedHeader() {
             Carteira
           </Link>
           <Link
+            href="/historico"
+            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            Histórico
+          </Link>
+          <Link
             href="/mercado"
             className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >

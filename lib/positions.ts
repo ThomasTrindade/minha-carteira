@@ -1,25 +1,18 @@
 import "server-only";
 
+import { calcularCarteira, OperacaoSaldoError } from "@/lib/operacoes";
+import { getUserOperacoes } from "@/lib/operacoes-db";
 import type { Position } from "@/lib/portfolio";
 import { getQuotes } from "@/lib/quotes";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 
-type PositionRow = {
-  id: string;
-  ticker: string;
-  quantidade: number | string;
-  preco_medio: number | string;
-};
-
 export type UserPortfolio = {
   positions: Position[];
   quotesFallback: boolean;
+  realizedResult: number;
+  operacoesUnavailable: boolean;
 };
-
-function toNumber(value: number | string) {
-  return typeof value === "number" ? value : Number(value);
-}
 
 export type PositionRecord = {
   id: string;
@@ -28,7 +21,18 @@ export type PositionRecord = {
   averagePrice: number;
 };
 
-export async function getUserPositionRecords(): Promise<PositionRecord[]> {
+type PositionRow = {
+  id: string;
+  ticker: string;
+  quantidade: number | string;
+  preco_medio: number | string;
+};
+
+function toNumber(value: number | string) {
+  return typeof value === "number" ? value : Number(value);
+}
+
+async function getPosicoesLegadas(): Promise<PositionRecord[]> {
   const claims = await requireUser();
   const userId = claims.sub;
 
@@ -49,51 +53,92 @@ export async function getUserPositionRecords(): Promise<PositionRecord[]> {
   }
 
   return ((data ?? []) as PositionRow[]).map((row) => ({
-    id: row.id,
+    id: row.ticker.trim().toUpperCase(),
     ticker: row.ticker.trim().toUpperCase(),
     quantity: toNumber(row.quantidade),
     averagePrice: toNumber(row.preco_medio),
   }));
 }
 
+async function getCarteiraCalculada() {
+  const { operacoes, unavailable } = await getUserOperacoes();
+
+  if (unavailable) {
+    const posicoes = await getPosicoesLegadas();
+    return {
+      posicoes: posicoes.map((posicao) => ({
+        ticker: posicao.ticker,
+        quantity: posicao.quantity,
+        averagePrice: posicao.averagePrice,
+      })),
+      realizado: 0,
+      unavailable: true,
+    };
+  }
+
+  try {
+    const carteira = calcularCarteira(operacoes);
+    return { ...carteira, unavailable: false };
+  } catch (error) {
+    if (error instanceof OperacaoSaldoError) {
+      console.error("Histórico inconsistente:", error.ticker);
+      throw new Error("Não foi possível carregar as posições.");
+    }
+
+    throw error;
+  }
+}
+
+export async function getUserPositionRecords(): Promise<PositionRecord[]> {
+  const { records } = await getUserPositionRecordsWithStatus();
+  return records;
+}
+
+export async function getUserPositionRecordsWithStatus(): Promise<{
+  records: PositionRecord[];
+  unavailable: boolean;
+}> {
+  const { posicoes, unavailable } = await getCarteiraCalculada();
+
+  return {
+    records: posicoes.map((posicao) => ({
+      id: posicao.ticker,
+      ticker: posicao.ticker,
+      quantity: posicao.quantity,
+      averagePrice: posicao.averagePrice,
+    })),
+    unavailable,
+  };
+}
+
 export async function userHasTicker(ticker: string): Promise<boolean> {
-  const claims = await requireUser();
-  const userId = claims.sub;
-
-  if (!userId) {
-    return false;
-  }
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("posicoes")
-    .select("id")
-    .eq("ticker", ticker)
-    .eq("user_id", userId)
-    .maybeSingle();
-
-  if (error) {
-    console.error("Falha ao consultar posição:", error.code, error.message);
-    throw new Error("Não foi possível carregar as posições.");
-  }
-
-  return data !== null;
+  const records = await getUserPositionRecords();
+  return records.some((record) => record.ticker === ticker);
 }
 
 export async function getUserPositions(): Promise<UserPortfolio> {
-  const records = await getUserPositionRecords();
+  const { posicoes, realizado, unavailable } = await getCarteiraCalculada();
+  const records = posicoes.map((posicao) => ({
+    id: posicao.ticker,
+    ticker: posicao.ticker,
+    quantity: posicao.quantity,
+    averagePrice: posicao.averagePrice,
+  }));
 
   if (records.length === 0) {
-    return { positions: [], quotesFallback: false };
+    return {
+      positions: [],
+      quotesFallback: false,
+      realizedResult: realizado,
+      operacoesUnavailable: unavailable,
+    };
   }
 
-  const rows = records;
-
   let quotes: Record<string, number> = {};
-  let failedTickers = rows.map((row) => row.ticker.trim().toUpperCase());
+  let failedTickers = records.map((row) => row.ticker.trim().toUpperCase());
 
   try {
-    const result = await getQuotes(rows.map((row) => row.ticker));
+    const result = await getQuotes(records.map((row) => row.ticker));
     quotes = result.quotes;
     failedTickers = result.failedTickers;
   } catch (error) {
@@ -103,7 +148,7 @@ export async function getUserPositions(): Promise<UserPortfolio> {
 
   const failed = new Set(failedTickers);
 
-  const positions = rows.map((row) => {
+  const positions = records.map((row) => {
     const ticker = row.ticker;
     const liveQuote = quotes[ticker];
     const quote =
@@ -124,5 +169,7 @@ export async function getUserPositions(): Promise<UserPortfolio> {
       const ticker = position.ticker.trim().toUpperCase();
       return failed.has(ticker) || quotes[ticker] === undefined;
     }),
+    realizedResult: realizado,
+    operacoesUnavailable: unavailable,
   };
 }

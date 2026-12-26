@@ -58,6 +58,7 @@ function revalidatePortfolio() {
   revalidatePath("/historico");
   revalidatePath("/carteira");
   revalidatePath("/dashboard");
+  revalidatePath("/analise");
   revalidatePath("/mercado");
 }
 

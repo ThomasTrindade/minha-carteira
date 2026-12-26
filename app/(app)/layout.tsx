@@ -12,7 +12,7 @@ async function AuthenticatedHeader() {
         <Link href="/dashboard" className="text-lg font-semibold tracking-tight">
           Minha Carteira
         </Link>
-        <nav className="flex items-center gap-1 text-sm font-medium">
+        <nav className="flex flex-wrap items-center gap-1 text-sm font-medium">
           <Link
             href="/dashboard"
             className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
@@ -30,6 +30,12 @@ async function AuthenticatedHeader() {
             className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             Histórico
+          </Link>
+          <Link
+            href="/analise"
+            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            Análise
           </Link>
           <Link
             href="/mercado"

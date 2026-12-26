@@ -301,3 +301,80 @@ where not exists (
   where o.user_id = p.user_id
     and o.ticker = p.ticker
 );
+
+-- Proventos. Se as tabelas anteriores já existem, rode só este bloco.
+-- Pode rodar de novo: a tabela, as policies e o trigger são recriados sem apagar lançamentos.
+-- SELECT e DELETE no Postgres só aceitam USING; WITH CHECK vale em INSERT e UPDATE.
+
+create table if not exists public.proventos (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid()
+    references auth.users (id) on delete cascade,
+  ticker text not null check (ticker ~ '^[A-Z]{4}[0-9]{1,2}$'),
+  tipo text not null check (tipo in ('dividendo', 'jcp', 'rendimento')),
+  valor numeric not null check (valor > 0),
+  data date not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists proventos_user_id_data_idx
+  on public.proventos (user_id, data);
+
+alter table public.proventos enable row level security;
+
+revoke all on table public.proventos from anon, authenticated;
+
+grant select, insert, update, delete on table public.proventos to authenticated;
+
+drop policy if exists "proventos_select_own" on public.proventos;
+create policy "proventos_select_own"
+  on public.proventos
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "proventos_insert_own" on public.proventos;
+create policy "proventos_insert_own"
+  on public.proventos
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "proventos_update_own" on public.proventos;
+create policy "proventos_update_own"
+  on public.proventos
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "proventos_delete_own" on public.proventos;
+create policy "proventos_delete_own"
+  on public.proventos
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create or replace function public.proventos_validar_linha()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if new.data > (timezone('America/Sao_Paulo', now()))::date then
+    raise exception 'provento_data_futura'
+      using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.proventos_validar_linha() from public, anon, authenticated;
+
+drop trigger if exists proventos_validar_linha_before_write on public.proventos;
+create trigger proventos_validar_linha_before_write
+  before insert or update on public.proventos
+  for each row
+  execute function public.proventos_validar_linha();

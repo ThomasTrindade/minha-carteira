@@ -63,6 +63,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/carteira") ||
     pathname.startsWith("/historico") ||
+    pathname.startsWith("/analise") ||
     pathname.startsWith("/mercado") ||
     pathname.startsWith("/ativo");
 

@@ -1,0 +1,293 @@
+import type { Metadata } from "next";
+import { AddProventoForm } from "@/app/(app)/analise/add-provento-form";
+import { AnaliseCharts } from "@/app/(app)/analise/analise-charts";
+import { DeleteProventoButton } from "@/app/(app)/analise/delete-provento-button";
+import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
+import { ProventosSchemaNotice } from "@/components/proventos-schema-notice";
+import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
+import { ResultText } from "@/components/result-text";
+import {
+  alocacaoPorAtivo,
+  notaSemCotacao,
+  resultadosAnalise,
+  serieValorInvestido,
+  totaisProventos,
+} from "@/lib/analise";
+import { hojeSaoPaulo } from "@/lib/operacoes";
+import { getUserOperacoes } from "@/lib/operacoes-db";
+import { getUserPositions } from "@/lib/positions";
+import { formatCurrency } from "@/lib/portfolio";
+import { labelProventoTipo } from "@/lib/proventos";
+import { getUserProventos } from "@/lib/proventos-db";
+import { Suspense } from "react";
+
+export const metadata: Metadata = {
+  title: "Análise",
+};
+
+const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "UTC",
+});
+
+function formatDate(value: string) {
+  return dateFormatter.format(new Date(`${value}T00:00:00.000Z`));
+}
+
+async function AnaliseContent() {
+  const [
+    { positions, quotesFallback, realizedResult, operacoesUnavailable },
+    { operacoes, unavailable: operacoesLeituraIndisponivel },
+    { proventos, unavailable: proventosUnavailable },
+  ] = await Promise.all([
+    getUserPositions(),
+    getUserOperacoes(),
+    getUserProventos(),
+  ]);
+
+  const hoje = hojeSaoPaulo();
+  const ano = Number(hoje.slice(0, 4));
+  const alocacao = alocacaoPorAtivo(positions);
+  let pontosCusto: ReturnType<typeof serieValorInvestido> = [];
+
+  if (!operacoesUnavailable && !operacoesLeituraIndisponivel) {
+    try {
+      pontosCusto = serieValorInvestido(operacoes);
+    } catch {
+      pontosCusto = [];
+    }
+  }
+  const totais = totaisProventos(proventos, ano);
+  const resultados = resultadosAnalise(
+    positions,
+    realizedResult,
+    proventosUnavailable ? 0 : totais.total,
+  );
+  const notaCotacao = notaSemCotacao(alocacao.semCotacao);
+  const custoIndisponivel =
+    operacoesUnavailable || operacoesLeituraIndisponivel;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Análise</h1>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Alocação pelo valor de mercado, evolução do custo e proventos
+          lançados na carteira.
+        </p>
+      </div>
+      <OperacoesSchemaNotice show={operacoesUnavailable} />
+      <ProventosSchemaNotice show={proventosUnavailable} />
+      <QuotesFallbackNotice show={quotesFallback} />
+      {notaCotacao ? (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">{notaCotacao}</p>
+      ) : null}
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+          <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+            Resultado não realizado
+          </h2>
+          <p className="mt-3 text-2xl font-semibold tracking-tight">
+            <ResultText value={resultados.naoRealizado} />
+          </p>
+          <p className="mt-2 text-sm font-medium">
+            <ResultText value={resultados.rentabilidade} format="percent" />
+          </p>
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+            Valor atual − valor investido, só posições com cotação
+          </p>
+        </article>
+        <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+          <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+            Resultado realizado
+          </h2>
+          <p className="mt-3 text-2xl font-semibold tracking-tight">
+            <ResultText value={resultados.realizado} />
+          </p>
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+            Lucro ou prejuízo já apurado nas vendas
+          </p>
+        </article>
+        <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+          <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+            Resultado
+          </h2>
+          <p className="mt-3 text-2xl font-semibold tracking-tight">
+            <ResultText value={resultados.resultado} />
+          </p>
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+            Não realizado + realizado, sem proventos
+          </p>
+        </article>
+        <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+          <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+            Com proventos
+          </h2>
+          {proventosUnavailable ? (
+            <>
+              <p className="mt-3 text-2xl font-semibold tracking-tight text-zinc-500 dark:text-zinc-400">
+                —
+              </p>
+              <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                Os proventos entram nesta linha depois do SQL no banco
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-2xl font-semibold tracking-tight">
+                <ResultText value={resultados.comProventos} />
+              </p>
+              <p className="mt-2 text-sm font-medium">
+                <ResultText
+                  value={resultados.rentabilidadeComProventos}
+                  format="percent"
+                />
+              </p>
+              <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                Resultado + proventos recebidos
+              </p>
+            </>
+          )}
+        </article>
+      </section>
+      <AnaliseCharts
+        fatias={alocacao.fatias}
+        pontos={pontosCusto}
+        notaSemCotacao={notaCotacao}
+        custoIndisponivel={custoIndisponivel}
+      />
+      <section className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Proventos</h2>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            Dividendos, JCP e rendimentos lançados manualmente.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+              Total recebido
+            </h3>
+            <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+              {proventosUnavailable ? "—" : formatCurrency(totais.total)}
+            </p>
+          </article>
+          <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+            <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+              Recebido em {ano}
+            </h3>
+            <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+              {proventosUnavailable ? "—" : formatCurrency(totais.noAno)}
+            </p>
+          </article>
+        </div>
+        {proventosUnavailable ? null : (
+          <AddProventoForm defaultDate={hoje} />
+        )}
+        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+          <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+            <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <tr>
+                <th className="px-4 py-3 font-medium">Ativo</th>
+                <th className="px-4 py-3 text-right font-medium">No ano</th>
+                <th className="px-4 py-3 text-right font-medium">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {totais.porAtivo.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={3}
+                    className="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400"
+                  >
+                    {proventosUnavailable
+                      ? "Totais indisponíveis até o SQL de proventos."
+                      : "Nenhum provento lançado ainda."}
+                  </td>
+                </tr>
+              ) : (
+                totais.porAtivo.map((item) => (
+                  <tr
+                    key={item.ticker}
+                    className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-900"
+                  >
+                    <td className="px-4 py-3 font-semibold">{item.ticker}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {formatCurrency(item.noAno)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {formatCurrency(item.total)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+          <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+            <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <tr>
+                <th className="px-4 py-3 font-medium">Data</th>
+                <th className="px-4 py-3 font-medium">Ticker</th>
+                <th className="px-4 py-3 font-medium">Tipo</th>
+                <th className="px-4 py-3 text-right font-medium">Valor</th>
+                <th className="px-4 py-3 text-right font-medium">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {proventos.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400"
+                  >
+                    {proventosUnavailable
+                      ? "Lista indisponível até o SQL de proventos."
+                      : "Nenhum lançamento ainda."}
+                  </td>
+                </tr>
+              ) : (
+                proventos.map((provento) => (
+                  <tr
+                    key={provento.id}
+                    className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-900"
+                  >
+                    <td className="px-4 py-3 tabular-nums">
+                      {formatDate(provento.data)}
+                    </td>
+                    <td className="px-4 py-3 font-semibold">{provento.ticker}</td>
+                    <td className="px-4 py-3">
+                      {labelProventoTipo(provento.tipo)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {formatCurrency(provento.valor)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {proventosUnavailable ? null : (
+                        <DeleteProventoButton id={provento.id} />
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function AnalisePage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Carregando análise...
+        </p>
+      }
+    >
+      <AnaliseContent />
+    </Suspense>
+  );
+}

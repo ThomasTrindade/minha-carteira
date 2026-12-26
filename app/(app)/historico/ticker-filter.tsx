@@ -1,4 +1,12 @@
-export function TickerFilter({ ticker }: { ticker: string }) {
+export function TickerFilter({
+  ticker,
+  invalid,
+}: {
+  ticker: string;
+  invalid?: boolean;
+}) {
+  const errorId = "filtro-ticker-error";
+
   return (
     <form
       method="get"
@@ -15,7 +23,9 @@ export function TickerFilter({ ticker }: { ticker: string }) {
           autoComplete="off"
           defaultValue={ticker}
           placeholder="PETR4"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base uppercase outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
+          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base uppercase ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
         />
       </div>
       <div className="flex gap-2">

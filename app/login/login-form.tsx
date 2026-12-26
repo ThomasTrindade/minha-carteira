@@ -1,13 +1,18 @@
 "use client";
 
 import { login, type AuthFormState } from "@/app/auth/actions";
+import { FormMessage } from "@/components/form-message";
 import Link from "next/link";
 import { useActionState } from "react";
 
 const initialState: AuthFormState = {};
+const ERROR_ID = "login-error";
+const FIELD_CLASS =
+  "h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950";
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initialState);
+  const invalid = Boolean(state.error);
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -22,7 +27,9 @@ export function LoginForm() {
           autoComplete="email"
           required
           placeholder="voce@email.com"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={invalid ? ERROR_ID : undefined}
+          className={FIELD_CLASS}
         />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -36,11 +43,13 @@ export function LoginForm() {
           autoComplete="current-password"
           required
           placeholder="Sua senha"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={invalid ? ERROR_ID : undefined}
+          className={FIELD_CLASS}
         />
       </div>
       {state.error ? (
-        <p className="text-sm text-rose-700 dark:text-rose-400">{state.error}</p>
+        <FormMessage id={ERROR_ID} message={state.error} />
       ) : null}
       <button
         type="submit"
@@ -49,7 +58,7 @@ export function LoginForm() {
       >
         {pending ? "Entrando..." : "Entrar"}
       </button>
-      <p className="text-center text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+      <p className="text-center text-xs leading-5 text-zinc-600 dark:text-zinc-300">
         Ainda não tem conta?{" "}
         <Link href="/cadastro" className="font-medium text-emerald-700 dark:text-emerald-400">
           Cadastre-se

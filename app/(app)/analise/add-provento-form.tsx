@@ -4,15 +4,21 @@ import {
   addProvento,
   type ProventoFormState,
 } from "@/app/(app)/analise/actions";
+import { FormMessage } from "@/components/form-message";
 import { useActionState } from "react";
 
 const initialState: ProventoFormState = {};
+const ERROR_ID = "provento-error";
+const FIELD_CLASS =
+  "h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950";
 
 export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
   const [state, formAction, pending] = useActionState(
     addProvento,
     initialState,
   );
+  const invalid = Boolean(state.error);
+  const describedBy = invalid ? ERROR_ID : undefined;
 
   return (
     <form
@@ -31,7 +37,9 @@ export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
           autoComplete="off"
           defaultValue={state.ticker}
           placeholder="PETR4"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base uppercase outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={`${FIELD_CLASS} uppercase`}
         />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -43,7 +51,9 @@ export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
           name="tipo"
           required
           defaultValue={state.tipo ?? "dividendo"}
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         >
           <option value="dividendo">Dividendo</option>
           <option value="jcp">JCP</option>
@@ -62,7 +72,9 @@ export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
           required
           defaultValue={state.valor}
           placeholder="32,50"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -75,7 +87,9 @@ export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
           type="date"
           required
           defaultValue={state.data ?? defaultDate}
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         />
       </div>
       <div className="flex flex-col justify-end md:col-span-4">
@@ -88,9 +102,11 @@ export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
         </button>
       </div>
       {state.error ? (
-        <p className="text-sm text-rose-700 md:col-span-4 dark:text-rose-400">
-          {state.error}
-        </p>
+        <FormMessage
+          id={ERROR_ID}
+          message={state.error}
+          className="md:col-span-4"
+        />
       ) : null}
     </form>
   );

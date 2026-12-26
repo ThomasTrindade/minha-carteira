@@ -13,6 +13,7 @@ import {
   sma,
   type IndicatorPoint,
 } from "@/lib/indicators";
+import { formatCurrency } from "@/lib/portfolio";
 import {
   CandlestickSeries,
   ColorType,
@@ -62,7 +63,7 @@ function readChartTheme() {
 
   return {
     background: dark ? "#09090b" : "#ffffff",
-    text: dark ? "#a1a1aa" : "#3f3f46",
+    text: dark ? "#d4d4d8" : "#3f3f46",
     grid: dark ? "#27272a" : "#e4e4e7",
     border: dark ? "#3f3f46" : "#d4d4d8",
     up: "#059669",
@@ -119,7 +120,70 @@ function toggleButtonClass(selected: boolean) {
     : "rounded-full border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800";
 }
 
-export function CandleChart({ candles }: { candles: Candle[] }) {
+const LAST_CANDLE_COUNT = 8;
+
+const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "UTC",
+});
+
+function formatChartDate(value: string) {
+  return dateFormatter.format(new Date(`${value}T00:00:00.000Z`));
+}
+
+function lastIndicatorValue(values: IndicatorPoint[]) {
+  for (let index = values.length - 1; index >= 0; index -= 1) {
+    const value = values[index];
+
+    if (value !== null) {
+      return value;
+    }
+  }
+
+  return null;
+}
+
+function candleDirection(candle: Candle) {
+  if (candle.close > candle.open) {
+    return "Alta";
+  }
+
+  if (candle.close < candle.open) {
+    return "Baixa";
+  }
+
+  return "Estável";
+}
+
+function prepareChartAccessibility(container: HTMLElement) {
+  for (const table of container.querySelectorAll("table")) {
+    table.setAttribute("role", "presentation");
+  }
+
+  for (const node of container.querySelectorAll<HTMLElement>(
+    "a, button, canvas, input, select, textarea, [tabindex]",
+  )) {
+    node.tabIndex = -1;
+  }
+}
+
+function formatIndicator(value: number | null, digits = 2) {
+  if (value === null) {
+    return "indisponível";
+  }
+
+  return value.toLocaleString("pt-BR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+export function CandleChart({
+  candles,
+  ticker,
+}: {
+  candles: Candle[];
+  ticker?: string;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [period, setPeriod] = useState<ChartPeriod>("3M");
   const [toggles, setToggles] = useState<IndicatorToggles>(DEFAULT_TOGGLES);
@@ -355,6 +419,7 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
     }
 
     chart.timeScale().fitContent();
+    prepareChartAccessibility(container);
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const syncTheme = () => {
@@ -381,63 +446,196 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
 
   if (!isChartReadySeries(candles)) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-zinc-600 dark:text-zinc-300">
         Histórico indisponível
       </p>
     );
   }
 
+  const lastCandle = visibleCandles[visibleCandles.length - 1];
+
+  if (!seriesReady || !lastCandle) {
+    return (
+      <p className="text-sm text-zinc-600 dark:text-zinc-300">
+        Histórico indisponível
+      </p>
+    );
+  }
+
+  const previousCandle = visibleCandles[visibleCandles.length - 2];
+  const lastCandles = visibleCandles.slice(-LAST_CANDLE_COUNT);
+  const visibleCount = visibleCandles.length;
+  const lastSma9 = lastIndicatorValue(sliceVisible(indicators.sma9, visibleCount));
+  const lastSma21 = lastIndicatorValue(
+    sliceVisible(indicators.sma21, visibleCount),
+  );
+  const lastBollinger = {
+    upper: lastIndicatorValue(
+      sliceVisible(indicators.bollinger.upper, visibleCount),
+    ),
+    middle: lastIndicatorValue(
+      sliceVisible(indicators.bollinger.middle, visibleCount),
+    ),
+    lower: lastIndicatorValue(
+      sliceVisible(indicators.bollinger.lower, visibleCount),
+    ),
+  };
+  const lastRsi = lastIndicatorValue(sliceVisible(indicators.rsi, visibleCount));
+  const lastMacd = lastIndicatorValue(
+    sliceVisible(indicators.macd.macd, visibleCount),
+  );
+  const lastSignal = lastIndicatorValue(
+    sliceVisible(indicators.macd.signal, visibleCount),
+  );
+  const variation =
+    previousCandle && previousCandle.close !== 0
+      ? (lastCandle.close - previousCandle.close) / previousCandle.close
+      : 0;
+  const chartLabel = [
+    ticker ? `Gráfico de candles de ${ticker}` : "Gráfico de candles",
+    `período ${period}`,
+    `último fechamento ${formatCurrency(lastCandle.close)} em ${formatChartDate(lastCandle.time)}`,
+    `${candleDirection(lastCandle)} no último pregão`,
+  ].join(". ");
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
-        {PERIODS.map((option) => {
-          const selected = option === period;
+      <div>
+        <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
+          Período
+        </h3>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {PERIODS.map((option) => {
+            const selected = option === period;
 
-          return (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setPeriod(option)}
-              className={toggleButtonClass(selected)}
-            >
-              {option}
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setPeriod(option)}
+                className={toggleButtonClass(selected)}
+              >
+                {option}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {INDICATOR_BUTTONS.map((indicator) => {
-          const selected = toggles[indicator.key];
+      <div>
+        <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
+          Indicadores
+        </h3>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {INDICATOR_BUTTONS.map((indicator) => {
+            const selected = toggles[indicator.key];
 
-          return (
-            <button
-              key={indicator.key}
-              type="button"
-              aria-pressed={selected}
-              onClick={() =>
-                setToggles((current) => ({
-                  ...current,
-                  [indicator.key]: !current[indicator.key],
-                }))
-              }
-              className={toggleButtonClass(selected)}
-            >
-              {indicator.label}
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={indicator.key}
+                type="button"
+                aria-pressed={selected}
+                onClick={() =>
+                  setToggles((current) => ({
+                    ...current,
+                    [indicator.key]: !current[indicator.key],
+                  }))
+                }
+                className={toggleButtonClass(selected)}
+              >
+                {indicator.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
+      <p className="text-sm text-zinc-600 dark:text-zinc-300">{chartLabel}.</p>
+      {toggles.sma9 ||
+      toggles.sma21 ||
+      toggles.bollinger ||
+      toggles.rsi ||
+      toggles.macd ? (
+        <ul className="flex flex-col gap-1 text-sm text-zinc-600 dark:text-zinc-300">
+          {toggles.sma9 ? (
+            <li>
+              SMA 9:{" "}
+              {lastSma9 === null ? "indisponível" : formatCurrency(lastSma9)}
+            </li>
+          ) : null}
+          {toggles.sma21 ? (
+            <li>
+              SMA 21:{" "}
+              {lastSma21 === null ? "indisponível" : formatCurrency(lastSma21)}
+            </li>
+          ) : null}
+          {toggles.bollinger ? (
+            <li>
+              Bollinger: superior{" "}
+              {lastBollinger.upper === null
+                ? "indisponível"
+                : formatCurrency(lastBollinger.upper)}
+              , média{" "}
+              {lastBollinger.middle === null
+                ? "indisponível"
+                : formatCurrency(lastBollinger.middle)}
+              , inferior{" "}
+              {lastBollinger.lower === null
+                ? "indisponível"
+                : formatCurrency(lastBollinger.lower)}
+            </li>
+          ) : null}
+          {toggles.rsi ? <li>RSI 14: {formatIndicator(lastRsi)}</li> : null}
+          {toggles.macd ? (
+            <li>
+              MACD: {formatIndicator(lastMacd, 4)}, sinal{" "}
+              {formatIndicator(lastSignal, 4)}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
       {seriesReady ? (
         <div
           ref={containerRef}
+          role="img"
+          aria-label={chartLabel}
           className="w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
           style={{ height: chartHeight }}
         />
       ) : (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-zinc-600 dark:text-zinc-300">
           Histórico indisponível
         </p>
       )}
+      <table className="sr-only">
+        <caption>
+          Últimos candles{ticker ? ` de ${ticker}` : ""} no período {period}.
+          Variação do último pregão: {(variation * 100).toFixed(2)}%.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Data</th>
+            <th scope="col">Abertura</th>
+            <th scope="col">Máxima</th>
+            <th scope="col">Mínima</th>
+            <th scope="col">Fechamento</th>
+            <th scope="col">Volume</th>
+            <th scope="col">Movimento</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lastCandles.map((candle) => (
+            <tr key={candle.time}>
+              <td>{formatChartDate(candle.time)}</td>
+              <td>{formatCurrency(candle.open)}</td>
+              <td>{formatCurrency(candle.high)}</td>
+              <td>{formatCurrency(candle.low)}</td>
+              <td>{formatCurrency(candle.close)}</td>
+              <td>{candle.volume.toLocaleString("pt-BR")}</td>
+              <td>{candleDirection(candle)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertasAviso } from "@/components/alertas-aviso";
-import { LogoutButton } from "@/components/logout-button";
+import { AppNav } from "@/components/app-nav";
 import { getAlertasNaoVistos } from "@/lib/alertas-db";
 import { formatCurrency } from "@/lib/portfolio";
 import { requireUser } from "@/lib/supabase/auth";
@@ -15,45 +15,7 @@ async function AuthenticatedHeader() {
         <Link href="/dashboard" className="text-lg font-semibold tracking-tight">
           Minha Carteira
         </Link>
-        <nav className="flex flex-wrap items-center gap-1 text-sm font-medium">
-          <Link
-            href="/dashboard"
-            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            Painel
-          </Link>
-          <Link
-            href="/carteira"
-            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            Carteira
-          </Link>
-          <Link
-            href="/historico"
-            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            Histórico
-          </Link>
-          <Link
-            href="/analise"
-            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            Análise
-          </Link>
-          <Link
-            href="/mercado"
-            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            Mercado
-          </Link>
-          <Link
-            href="/alertas"
-            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            Alertas
-          </Link>
-          <LogoutButton />
-        </nav>
+        <AppNav />
       </div>
     </header>
   );
@@ -93,7 +55,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={null}>
         <AlertasAvisoLoader />
       </Suspense>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        id="conteudo"
+        className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8"
+      >
         {children}
       </main>
     </div>

@@ -4,6 +4,7 @@ import {
   markAlertasVistos,
   type AlertaActionState,
 } from "@/app/(app)/alertas/actions";
+import { FormMessage } from "@/components/form-message";
 import { useActionState } from "react";
 
 const initialState: AlertaActionState = {};
@@ -23,7 +24,10 @@ export function AlertasAviso({
   }
 
   return (
-    <div className="border-b border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950">
+    <div
+      role="alert"
+      className="border-b border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950"
+    >
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:px-6">
         <div className="text-sm text-amber-950 dark:text-amber-100">
           <p className="font-medium">Alerta de preço</p>
@@ -47,9 +51,11 @@ export function AlertasAviso({
         </form>
       </div>
       {state.error ? (
-        <p className="mx-auto w-full max-w-7xl px-4 pb-3 text-sm text-rose-700 sm:px-6 dark:text-rose-400">
-          {state.error}
-        </p>
+        <FormMessage
+          id="alertas-aviso-error"
+          message={state.error}
+          className="mx-auto w-full max-w-7xl px-4 pb-3 sm:px-6"
+        />
       ) : null}
     </div>
   );

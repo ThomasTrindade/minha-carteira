@@ -4,15 +4,21 @@ import {
   addOperacao,
   type OperacaoFormState,
 } from "@/app/(app)/historico/actions";
+import { FormMessage } from "@/components/form-message";
 import { useActionState } from "react";
 
 const initialState: OperacaoFormState = {};
+const ERROR_ID = "operacao-error";
+const FIELD_CLASS =
+  "h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950";
 
 export function AddOperacaoForm({ defaultDate }: { defaultDate: string }) {
   const [state, formAction, pending] = useActionState(
     addOperacao,
     initialState,
   );
+  const invalid = Boolean(state.error);
+  const describedBy = invalid ? ERROR_ID : undefined;
 
   return (
     <form
@@ -31,7 +37,9 @@ export function AddOperacaoForm({ defaultDate }: { defaultDate: string }) {
           autoComplete="off"
           defaultValue={state.ticker}
           placeholder="PETR4"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base uppercase outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={`${FIELD_CLASS} uppercase`}
         />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -43,7 +51,9 @@ export function AddOperacaoForm({ defaultDate }: { defaultDate: string }) {
           name="tipo"
           required
           defaultValue={state.tipo ?? "compra"}
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         >
           <option value="compra">Compra</option>
           <option value="venda">Venda</option>
@@ -61,7 +71,9 @@ export function AddOperacaoForm({ defaultDate }: { defaultDate: string }) {
           required
           defaultValue={state.quantidade}
           placeholder="100"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -76,7 +88,9 @@ export function AddOperacaoForm({ defaultDate }: { defaultDate: string }) {
           required
           defaultValue={state.preco}
           placeholder="32,50"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -89,7 +103,9 @@ export function AddOperacaoForm({ defaultDate }: { defaultDate: string }) {
           type="date"
           required
           defaultValue={state.data ?? defaultDate}
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         />
       </div>
       <div className="flex flex-col justify-end md:col-span-5">
@@ -102,9 +118,11 @@ export function AddOperacaoForm({ defaultDate }: { defaultDate: string }) {
         </button>
       </div>
       {state.error ? (
-        <p className="text-sm text-rose-700 md:col-span-5 dark:text-rose-400">
-          {state.error}
-        </p>
+        <FormMessage
+          id={ERROR_ID}
+          message={state.error}
+          className="md:col-span-5"
+        />
       ) : null}
     </form>
   );

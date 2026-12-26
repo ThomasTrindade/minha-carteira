@@ -17,6 +17,10 @@ function isTypingTarget(target: EventTarget | null) {
   );
 }
 
+function isInsideMarketList(target: EventTarget | null) {
+  return target instanceof HTMLElement && Boolean(target.closest("#market-list"));
+}
+
 export function MarketWorkspace({
   tickers,
   selectedTicker,
@@ -38,7 +42,11 @@ export function MarketWorkspace({
         return;
       }
 
-      if (isTypingTarget(event.target) || tickers.length === 0) {
+      if (
+        isTypingTarget(event.target) ||
+        !isInsideMarketList(event.target) ||
+        tickers.length === 0
+      ) {
         return;
       }
 
@@ -65,7 +73,10 @@ export function MarketWorkspace({
 
   return (
     <div className="grid min-w-0 gap-4 overflow-x-hidden lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]">
-      <section className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+      <section
+        id="market-list"
+        className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950"
+      >
         {list}
       </section>
       <section className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">

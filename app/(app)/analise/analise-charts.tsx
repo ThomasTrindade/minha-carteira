@@ -1,9 +1,9 @@
 "use client";
 
+import { CustoChart } from "@/app/(app)/analise/custo-chart";
 import type { FatiaAlocacao, PontoCusto } from "@/lib/analise";
 import { formatCurrency } from "@/lib/portfolio";
-import { ColorType, createChart, LineSeries } from "lightweight-charts";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 
 const percentFormatter = new Intl.NumberFormat("pt-BR", {
   style: "percent",
@@ -22,22 +22,9 @@ const FATIA_CORES = [
   "#ca8a04",
 ];
 
-const CHART_HEIGHT_PX = 280;
 const DONUT_SIZE = 220;
 const DONUT_RADIUS = 72;
 const DONUT_STROKE = 28;
-
-function readChartTheme() {
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-
-  return {
-    background: dark ? "#09090b" : "#ffffff",
-    text: dark ? "#a1a1aa" : "#3f3f46",
-    grid: dark ? "#27272a" : "#e4e4e7",
-    border: dark ? "#3f3f46" : "#d4d4d8",
-    line: dark ? "#34d399" : "#047857",
-  };
-}
 
 function fatiaCor(index: number) {
   return FATIA_CORES[index % FATIA_CORES.length];
@@ -63,11 +50,18 @@ function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
 
   if (fatias.length === 0) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-zinc-600 dark:text-zinc-300">
         Nenhuma posição com cotação para montar a alocação.
       </p>
     );
   }
+
+  const summary = slices
+    .map(
+      (slice) =>
+        `${slice.ticker} ${formatCurrency(slice.valor)} (${percentFormatter.format(slice.percentual)})`,
+    )
+    .join("; ");
 
   return (
     <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-start">
@@ -75,7 +69,7 @@ function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
         viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}
         className="h-52 w-52 shrink-0"
         role="img"
-        aria-label="Alocação por ativo"
+        aria-label={`Alocação por ativo: ${summary}`}
       >
         <circle
           cx={DONUT_SIZE / 2}
@@ -110,10 +104,11 @@ function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
               <span
                 className="h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: slice.color }}
+                aria-hidden="true"
               />
               {slice.ticker}
             </span>
-            <span className="tabular-nums text-zinc-600 dark:text-zinc-400">
+            <span className="tabular-nums text-zinc-600 dark:text-zinc-300">
               {formatCurrency(slice.valor)} ·{" "}
               {percentFormatter.format(slice.percentual)}
             </span>
@@ -121,105 +116,6 @@ function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-function CustoChart({
-  pontos,
-  indisponivel,
-}: {
-  pontos: PontoCusto[];
-  indisponivel: boolean;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const container = containerRef.current;
-
-    if (!container || indisponivel || pontos.length === 0) {
-      return;
-    }
-
-    const theme = readChartTheme();
-    const chart = createChart(container, {
-      autoSize: true,
-      layout: {
-        background: { type: ColorType.Solid, color: theme.background },
-        textColor: theme.text,
-      },
-      grid: {
-        vertLines: { color: theme.grid },
-        horzLines: { color: theme.grid },
-      },
-      rightPriceScale: {
-        borderColor: theme.border,
-      },
-      timeScale: {
-        borderColor: theme.border,
-      },
-    });
-
-    const series = chart.addSeries(LineSeries, {
-      color: theme.line,
-      lineWidth: 2,
-      priceLineVisible: false,
-      title: "Valor investido (custo)",
-    });
-
-    series.setData(
-      pontos.map((ponto) => ({
-        time: ponto.data,
-        value: ponto.valor,
-      })),
-    );
-    chart.timeScale().fitContent();
-
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const syncTheme = () => {
-      const nextTheme = readChartTheme();
-      chart.applyOptions({
-        layout: {
-          background: { type: ColorType.Solid, color: nextTheme.background },
-          textColor: nextTheme.text,
-        },
-        grid: {
-          vertLines: { color: nextTheme.grid },
-          horzLines: { color: nextTheme.grid },
-        },
-      });
-      series.applyOptions({ color: nextTheme.line });
-    };
-
-    media.addEventListener("change", syncTheme);
-
-    return () => {
-      media.removeEventListener("change", syncTheme);
-      chart.remove();
-    };
-  }, [indisponivel, pontos]);
-
-  if (indisponivel) {
-    return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        A evolução do custo precisa do histórico de operações no banco.
-      </p>
-    );
-  }
-
-  if (pontos.length === 0) {
-    return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Sem operações para montar a evolução do custo.
-      </p>
-    );
-  }
-
-  return (
-    <div
-      ref={containerRef}
-      className="w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
-      style={{ height: CHART_HEIGHT_PX }}
-    />
   );
 }
 
@@ -237,14 +133,14 @@ export function AnaliseCharts({
   return (
     <section className="grid gap-4 xl:grid-cols-2">
       <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+        <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
           Alocação por ativo
         </h2>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">
           Valor de mercado das posições com cotação.
         </p>
         {notaSemCotacao ? (
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
             {notaSemCotacao}
           </p>
         ) : null}
@@ -253,10 +149,10 @@ export function AnaliseCharts({
         </div>
       </article>
       <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+        <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
           Valor investido (custo)
         </h2>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">
           Acumulado das compras menos o custo das vendas. Não é valor de
           mercado.
         </p>

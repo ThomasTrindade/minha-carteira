@@ -4,9 +4,13 @@ import {
   addAlerta,
   type AlertaFormState,
 } from "@/app/(app)/alertas/actions";
+import { FormMessage } from "@/components/form-message";
 import { useActionState } from "react";
 
 const initialState: AlertaFormState = {};
+const ERROR_ID = "alerta-error";
+const FIELD_CLASS =
+  "h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base ring-emerald-600 focus:ring-2 disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-950";
 
 export function AddAlertaForm({
   tickers,
@@ -17,6 +21,8 @@ export function AddAlertaForm({
 }) {
   const [state, formAction, pending] = useActionState(addAlerta, initialState);
   const blocked = disabled || pending || tickers.length === 0;
+  const invalid = Boolean(state.error);
+  const describedBy = invalid ? ERROR_ID : undefined;
 
   return (
     <form
@@ -33,7 +39,9 @@ export function AddAlertaForm({
           required
           disabled={blocked}
           defaultValue={state.ticker ?? ""}
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         >
           <option value="">Selecione</option>
           {tickers.map((ticker) => (
@@ -53,7 +61,9 @@ export function AddAlertaForm({
           required
           disabled={blocked}
           defaultValue={state.condicao ?? "acima"}
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         >
           <option value="acima">Acima</option>
           <option value="abaixo">Abaixo</option>
@@ -72,7 +82,9 @@ export function AddAlertaForm({
           disabled={blocked}
           defaultValue={state.precoAlvo}
           placeholder="32,50"
-          className="h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base outline-none ring-emerald-600 focus:ring-2 disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-950"
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={FIELD_CLASS}
         />
       </div>
       <div className="flex flex-col justify-end">
@@ -85,14 +97,16 @@ export function AddAlertaForm({
         </button>
       </div>
       {tickers.length === 0 ? (
-        <p className="text-sm text-zinc-600 md:col-span-4 dark:text-zinc-400">
+        <p className="text-sm text-zinc-600 md:col-span-4 dark:text-zinc-300">
           Inclua um ticker na carteira ou na watchlist para criar um alerta.
         </p>
       ) : null}
       {state.error ? (
-        <p className="text-sm text-rose-700 md:col-span-4 dark:text-rose-400">
-          {state.error}
-        </p>
+        <FormMessage
+          id={ERROR_ID}
+          message={state.error}
+          className="md:col-span-4"
+        />
       ) : null}
     </form>
   );

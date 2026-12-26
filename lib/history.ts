@@ -11,9 +11,37 @@ import {
   prepareCandles,
   type Candle,
 } from "@/lib/candles";
+import { isE2eBrapiNetworkBlocked, isE2eMockBrapi } from "@/lib/e2e-mock";
 import { isValidTicker, normalizeTicker } from "@/lib/ticker";
 import { requireUser } from "@/lib/supabase/auth";
 import { userCanAccessTicker } from "@/lib/watchlist";
+
+const E2E_MOCK_CANDLES: Candle[] = [
+  {
+    time: "2026-12-18",
+    open: 19,
+    high: 21,
+    low: 18.5,
+    close: 20,
+    volume: 1000,
+  },
+  {
+    time: "2026-12-19",
+    open: 20,
+    high: 21,
+    low: 19.5,
+    close: 20.5,
+    volume: 1100,
+  },
+  {
+    time: "2026-12-22",
+    open: 20.5,
+    high: 21,
+    low: 20,
+    close: 20,
+    volume: 900,
+  },
+];
 
 const BRAPI_HISTORY_URL = "https://brapi.dev/api/v2/stocks/historical";
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -246,6 +274,16 @@ export async function getTickerHistory(rawTicker: string): Promise<HistoryResult
 
   if (!allowed) {
     return { status: "not_in_list" };
+  }
+
+  if (isE2eMockBrapi()) {
+    console.info(`[brapi] mock histórico: ${ticker}`);
+    return { status: "ok", candles: E2E_MOCK_CANDLES };
+  }
+
+  if (isE2eBrapiNetworkBlocked()) {
+    console.info(`[brapi] rede bloqueada no e2e: ${ticker}`);
+    return { status: "unavailable" };
   }
 
   const fillsBefore = historyCacheFills.get(ticker) ?? 0;

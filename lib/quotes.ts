@@ -5,6 +5,12 @@ import {
   isBrapiRateLimited,
   markBrapiRateLimited,
 } from "@/lib/brapi-queue";
+import {
+  E2E_MOCK_QUOTE,
+  E2E_MOCK_TICKER,
+  isE2eBrapiNetworkBlocked,
+  isE2eMockBrapi,
+} from "@/lib/e2e-mock";
 
 const BRAPI_QUOTE_URL = "https://brapi.dev/api/v2/stocks/quote";
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -103,6 +109,10 @@ async function requestQuote(ticker: string): Promise<number> {
   return price;
 }
 
+function mockQuotePrice(ticker: string) {
+  return ticker === E2E_MOCK_TICKER ? E2E_MOCK_QUOTE : 10;
+}
+
 async function loadQuotes(tickers: string[]): Promise<QuotesResult> {
   const unique = uniqueTickers(tickers);
   const quotes: Record<string, number> = {};
@@ -111,6 +121,24 @@ async function loadQuotes(tickers: string[]): Promise<QuotesResult> {
   if (unique.length === 0) {
     console.info("[brapi] 0 ticker(s) nesta carga");
     return { quotes, failedTickers, requestCount: 0 };
+  }
+
+  if (isE2eMockBrapi()) {
+    for (const ticker of unique) {
+      quotes[ticker] = mockQuotePrice(ticker);
+    }
+
+    console.info(`[brapi] mock: ${unique.length} ticker(s) nesta carga`);
+    return { quotes, failedTickers, requestCount: 0 };
+  }
+
+  if (isE2eBrapiNetworkBlocked()) {
+    console.info("[brapi] rede bloqueada no e2e");
+    return {
+      quotes,
+      failedTickers: unique,
+      requestCount: 0,
+    };
   }
 
   if (!process.env.BRAPI_TOKEN) {

@@ -1,0 +1,155 @@
+import {
+  TEST_TICKER,
+  e2eCredentials,
+  expect,
+  login,
+  loginAsSecondUser,
+  loginAsTestUser,
+  test,
+} from "./fixtures";
+
+const PRECO_MEDIO = /R\$\s*32,50/;
+const COTACAO_MOCK = /R\$\s*20,00/;
+
+async function registrarCompra(page: Parameters<typeof login>[0]) {
+  await page.goto("/historico");
+  await expect(
+    page.getByRole("heading", { name: "Histórico", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Ticker", { exact: true }).fill(TEST_TICKER);
+  await page.getByLabel("Tipo", { exact: true }).selectOption("compra");
+  await page.getByLabel("Quantidade", { exact: true }).fill("10");
+  await page.getByLabel("Preço", { exact: true }).fill("32,50");
+  await page.getByRole("button", { name: "Registrar operação" }).click();
+  await expect(
+    page.getByRole("cell", { name: TEST_TICKER, exact: true }),
+  ).toBeVisible();
+}
+
+test("sanidade: o mock da brapi devolve a cotação fixa de TEST3", async ({
+  page,
+}) => {
+  await loginAsTestUser(page);
+  await registrarCompra(page);
+  await page.goto("/carteira");
+  await expect(
+    page.getByRole("heading", { name: "Carteira", exact: true }),
+  ).toBeVisible();
+
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("link", { name: TEST_TICKER }),
+  });
+  await expect(
+    row.getByRole("cell").nth(3),
+    "O mock da brapi não está ativo: TEST3 deveria cotar R$ 20,00. Confira E2E_MOCK_BRAPI=1 no servidor de teste e se o processo não está em produção (NODE_ENV/VERCEL_ENV).",
+  ).toHaveText(COTACAO_MOCK);
+});
+
+test("login com senha errada mostra mensagem genérica", async ({ page }) => {
+  const { email } = e2eCredentials();
+
+  await login(page, email, "senha-errada-e2e");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "E-mail ou senha inválidos." }),
+  ).toHaveText("E-mail ou senha inválidos.");
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("rota protegida sem sessão redireciona para /login", async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login/);
+  await expect(
+    page.getByRole("heading", { name: "Entrar na carteira", exact: true }),
+  ).toBeVisible();
+});
+
+test("login correto e logout", async ({ page }) => {
+  await loginAsTestUser(page);
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(
+    page.getByRole("heading", { name: "Entrar na carteira", exact: true }),
+  ).toBeVisible();
+});
+
+test("registrar uma compra mostra posição e preço médio corretos", async ({
+  page,
+}) => {
+  await loginAsTestUser(page);
+  await registrarCompra(page);
+  await page.goto("/carteira");
+  await expect(
+    page.getByRole("heading", { name: "Carteira", exact: true }),
+  ).toBeVisible();
+
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("link", { name: TEST_TICKER }),
+  });
+  await expect(row.getByRole("cell").nth(1)).toHaveText("10");
+  await expect(row.getByRole("cell").nth(2)).toHaveText(PRECO_MEDIO);
+});
+
+test("vender mais do que o saldo é recusado com mensagem amigável", async ({
+  page,
+}) => {
+  await loginAsTestUser(page);
+  await registrarCompra(page);
+
+  await page.getByLabel("Ticker", { exact: true }).fill(TEST_TICKER);
+  await page.getByLabel("Tipo", { exact: true }).selectOption("venda");
+  await page.getByLabel("Quantidade", { exact: true }).fill("11");
+  await page.getByLabel("Preço", { exact: true }).fill("32,50");
+  await page.getByRole("button", { name: "Registrar operação" }).click();
+
+  await expect(
+    page.getByRole("alert").filter({
+      hasText:
+        "Nessa data, a venda é maior que a quantidade disponível desse ticker.",
+    }),
+  ).toHaveText(
+    "Nessa data, a venda é maior que a quantidade disponível desse ticker.",
+  );
+  await expect(page.getByRole("cell", { name: /^venda$/i })).toHaveCount(0);
+});
+
+test("criar e pausar um alerta", async ({ page }) => {
+  await loginAsTestUser(page);
+  await registrarCompra(page);
+
+  await page.goto("/alertas");
+  await expect(
+    page.getByRole("heading", { name: "Alertas", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Ticker", { exact: true }).selectOption(TEST_TICKER);
+  await page.getByLabel("Condição", { exact: true }).selectOption("acima");
+  await page.getByLabel("Preço alvo", { exact: true }).fill("100");
+  await page.getByRole("button", { name: "Criar alerta" }).click();
+
+  const row = page.getByRole("row").filter({ hasText: TEST_TICKER });
+  await expect(row.getByText("Vigiando")).toBeVisible();
+  await row.getByRole("button", { name: /^Pausar alerta TEST3 / }).click();
+  await expect(row.getByText("Pausado")).toBeVisible();
+});
+
+test("a segunda conta só lê e não vê o TEST3 da conta de teste", async ({
+  page,
+}) => {
+  await loginAsTestUser(page);
+  await registrarCompra(page);
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/login/);
+
+  await loginAsSecondUser(page);
+  await page.goto("/carteira");
+  await expect(
+    page.getByRole("heading", { name: "Carteira", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: TEST_TICKER })).toHaveCount(0);
+  await page.goto("/historico");
+  await expect(
+    page.getByRole("heading", { name: "Histórico", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: TEST_TICKER, exact: true }),
+  ).toHaveCount(0);
+});

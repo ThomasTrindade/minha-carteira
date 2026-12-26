@@ -1,49 +1,50 @@
-# PRD — Auditoria técnica da arquitetura atual
+# PRD — Minha Carteira e auditoria técnica
 
 **Projeto:** Minha Carteira  
-**Data da auditoria:** 23 de dezembro de 2026  
-**Escopo:** arquitetura, rotas, PostgreSQL, autenticação, APIs, validação, secrets, dependências, organização e testes  
-**Restrições da auditoria:** nenhum arquivo de aplicação foi alterado durante a análise; migrations não foram executadas; o banco não foi alterado; dependências não foram instaladas.
+**Data da auditoria:** 26 de dezembro de 2026  
+**Escopo:** produto atual, arquitetura, rotas, PostgreSQL, autenticação, cotações, alertas, validação, secrets, dependências, organização e testes  
+**Restrições desta revisão:** o SQL de `alertas` foi gravado no repositório e ainda não estava aplicado no banco hospedado no momento da verificação no browser; migrations continuam manuais; dependências não foram atualizadas.
 
-Este documento registra o estado do projeto **antes** de novas implementações. Serve como linha de base para priorizar correções.
- 
+Este documento descreve o estado do produto depois da Fase 5A (alertas de preço) e registra a auditoria técnica correspondente.
 
 ---
 
 ## 1. Resumo executivo
 
-O projeto está em um estado razoável para um app educacional pequeno: autenticação no servidor, RLS bem desenhado no SQL e Next.js já no patch de segurança atual.
+Minha Carteira é um monitor educacional da carteira de ações da B3. O app autentica no servidor, isola dados com RLS e cobre painel, carteira, histórico de operações, análise, mercado com watchlist, página do ativo e alertas de preço.
 
-Os riscos principais estão em:
+Os riscos principais que permanecem:
 
-1. schema do banco não versionado e RLS do Postgres hospedado não conferido nesta auditoria;
-2. ausência de testes;
+1. schema aplicado à mão no SQL Editor, sem pasta de migrations, e RLS do banco hospedado ainda não conferido policy a policy nesta revisão;
+2. o bloco de `alertas` ainda precisa ser rodado no projeto hospedado para a tela e o disparo funcionarem;
 3. ausência de limite de tentativas em login, cadastro e Server Actions;
 4. política de senha fraca;
 5. credenciais de demonstração publicadas no README.
 
-Não foi encontrada falha crítica explorável só pelo código, **desde que** o RLS descrito em `supabase/schema.sql` esteja realmente ativo no banco. A maior incerteza da auditoria é exatamente essa.
-
-A URL pública citada no README (`https://minha-carteira-devwill1.vercel.app`) redirecionou para login da Vercel no momento da análise, então headers de produção não puderam ser inspecionados.
+Não foi encontrada falha crítica explorável só pelo código, **desde que** o RLS descrito em `supabase/schema.sql` esteja realmente ativo no banco. A maior incerteza continua sendo essa conferência operacional.
 
 ---
 
 ## 2. Contexto do produto
 
-**Minha Carteira** é um monitor da carteira de ações da B3. O fluxo atual cobre:
+O fluxo atual cobre:
 
 - cadastro e login;
-- listagem de posições;
-- inclusão e exclusão de posições;
-- cotações com atraso via brapi.dev;
-- painel com valor investido, valor atual e lucro/prejuízo.
+- painel com valor investido, valor atual, resultado não realizado e realizado;
+- carteira somente leitura, calculada a partir do histórico de operações;
+- registro e exclusão de compras e vendas;
+- proventos e gráficos de análise;
+- mercado com watchlist, gráfico e resumo;
+- página do ativo com candles e indicadores;
+- alertas de preço dentro do app, avaliados quando o usuário abre Painel, Carteira ou Mercado.
 
-Stack declarada:
+Stack:
 
-- Framework: Next.js
+- Framework: Next.js 16.5.3
 - Linguagem: TypeScript
 - Banco: PostgreSQL (via Supabase)
-- Frontend e backend na mesma aplicação
+- Cotações: brapi.dev, com atraso
+- Testes unitários: Vitest
 
 ---
 
@@ -51,56 +52,55 @@ Stack declarada:
 
 ### 3.1 Visão geral
 
-A aplicação é um monólito Next.js 16.5.3 com App Router, React 19.3.1, TypeScript em modo `strict` e Tailwind CSS 4.
+A aplicação é um monólito Next.js com App Router, React 19.3.1, TypeScript em modo `strict` e Tailwind CSS 4.
 
 Não existe backend separado. Páginas, Server Components, Server Actions e um Route Handler vivem no mesmo processo.
-
-Não há pasta `src/`. A organização encontrada é:
 
 | Caminho | Responsabilidade |
 |---|---|
 | `app/` | Rotas, layouts, formulários e Server Actions |
-| `app/(app)/` | Área autenticada (`/dashboard` e `/carteira`) |
-| `lib/` | Acesso a dados, cotações, cálculos e clientes Supabase |
+| `app/(app)/` | Área autenticada |
+| `lib/` | Acesso a dados, cotações, cálculos, alertas e clientes Supabase |
 | `components/` | UI compartilhada |
 | `supabase/` | SQL manual, sem pasta de migrations |
 | `proxy.ts` | Renovação de sessão e redirecionamentos |
-| `public/` | Arquivos estáticos, incluindo SVGs padrão do scaffold |
 | `.env.example` | Nomes das variáveis de ambiente, sem valores |
 
 ### 3.2 Fluxo de uma tela autenticada
 
 1. O `proxy` lê o cookie de sessão e redireciona rotas protegidas quando não há claims.
-2. O layout autenticado e as páginas chamam `requireUser()`.
-3. `lib/positions.ts` busca as posições do usuário no Supabase.
-4. `lib/quotes.ts` consulta a brapi.dev no servidor.
-5. `lib/portfolio.ts` calcula valor investido, valor atual, resultado e rentabilidade.
-6. A UI renderiza painel ou tabela da carteira.
+2. O layout autenticado chama `requireUser()`.
+3. A página carrega os dados do usuário no Supabase.
+4. Painel, Carteira e Mercado buscam cotações com `getQuotes()`, cache de 30 minutos.
+5. Nessas três telas, os alertas ativos são avaliados com as cotações já carregadas.
+6. O layout lê no banco os alertas disparados ainda não vistos e mostra um aviso discreto.
 
 ### 3.3 Decisões de arquitetura observadas
 
 - Mutações usam Server Actions, não uma API REST própria.
 - O banco é acessado pelo cliente Supabase (PostgREST + Auth), não por driver PostgreSQL direto.
 - Autorização de dados depende de RLS no Postgres, com checagens extras na aplicação.
-- Cotações e leitura de posições ficam em módulos `server-only`.
+- Cotações, histórico, operações, proventos e alertas de banco ficam em módulos `server-only`.
 - Cache Components e Partial Prefetching estão ligados em `next.config.ts`.
+- Alertas não criam chamada nova à brapi: a avaliação reusa a carga da tela.
 
 ### 3.4 Pontos positivos da base
 
 - TypeScript em modo `strict`.
 - Token da brapi só no servidor (`BRAPI_TOKEN`, sem prefixo `NEXT_PUBLIC_`).
-- `lib/positions.ts` e `lib/quotes.ts` marcados com `server-only`.
-- Server Actions de carteira revalidam autenticação por conta própria.
-- Consultas de posição filtram `user_id` além do RLS.
+- Módulos de dados marcados com `server-only`.
+- Server Actions revalidam autenticação por conta própria com `requireUser()` (`getClaims()` + redirect).
+- Consultas filtram `user_id` além do RLS.
 - Login devolve mensagem genérica (`E-mail ou senha inválidos.`).
 - Redirect de confirmação de e-mail restringe `next` ao mesmo host.
-- `.env.local` está no `.gitignore` e não está versionado.
+- `.env.local` está no `.gitignore`.
+- Há testes Vitest das regras puras, inclusive alertas.
 
 ---
 
 ## 4. Rotas e endpoints
 
-Não existe `app/api`. A superfície HTTP atual é pequena.
+Não existe `app/api`. A superfície HTTP continua pequena.
 
 ### 4.1 Páginas e Route Handler
 
@@ -109,8 +109,13 @@ Não existe `app/api`. A superfície HTTP atual é pequena.
 | `/` | Page | Pública | Redireciona para `/login` |
 | `/login` | Page | Pública | Formulário de entrada |
 | `/cadastro` | Page | Pública | Formulário de cadastro |
-| `/dashboard` | Page | Protegida | Resumo da carteira |
-| `/carteira` | Page | Protegida | Lista, inclusão e exclusão de posições |
+| `/dashboard` | Page | Protegida | Resumo da carteira e avaliação de alertas da carteira |
+| `/carteira` | Page | Protegida | Lista posições e avalia alertas da carteira |
+| `/historico` | Page | Protegida | Compras e vendas |
+| `/analise` | Page | Protegida | Alocação, custo e proventos |
+| `/mercado` | Page | Protegida | Watchlist, gráfico e avaliação de alertas da carteira e da watchlist |
+| `/alertas` | Page | Protegida | Criar, pausar, reativar e excluir alertas |
+| `/ativo/[ticker]` | Page | Protegida | Candles e indicadores, só para ticker da carteira ou da watchlist |
 | `/auth/confirm` | Route Handler GET | Pública | Confirma e-mail via `token_hash` |
 
 ### 4.2 Server Actions
@@ -122,17 +127,29 @@ Server Actions do Next.js são invocáveis por POST direto, não só pela UI. Po
 | `login` | `app/auth/actions.ts` | Pública | Entra com e-mail e senha |
 | `signup` | `app/auth/actions.ts` | Pública | Cria conta |
 | `logout` | `app/auth/actions.ts` | Sessão atual | Encerra sessão |
-| `addPosition` | `app/(app)/carteira/actions.ts` | `requireUser()` | Insere posição |
-| `deletePosition` | `app/(app)/carteira/actions.ts` | `requireUser()` | Remove posição do usuário |
+| `addOperacao` | `app/(app)/historico/actions.ts` | `requireUser()` | Registra compra ou venda |
+| `deleteOperacao` | `app/(app)/historico/actions.ts` | `requireUser()` | Exclui operação |
+| `addProvento` | `app/(app)/analise/actions.ts` | `requireUser()` | Registra provento |
+| `deleteProvento` | `app/(app)/analise/actions.ts` | `requireUser()` | Exclui provento |
+| `addToWatchlist` | `app/(app)/mercado/actions.ts` | `requireUser()` | Inclui ticker na watchlist |
+| `removeFromWatchlist` | `app/(app)/mercado/actions.ts` | `requireUser()` | Remove ticker da watchlist |
+| `addAlerta` | `app/(app)/alertas/actions.ts` | `requireUser()` | Cria alerta |
+| `pauseAlerta` | `app/(app)/alertas/actions.ts` | `requireUser()` | Pausa alerta em vigília |
+| `reactivateAlerta` | `app/(app)/alertas/actions.ts` | `requireUser()` | Reativa e limpa o disparo |
+| `deleteAlerta` | `app/(app)/alertas/actions.ts` | `requireUser()` | Exclui alerta |
+| `markAlertasVistos` | `app/(app)/alertas/actions.ts` | `requireUser()` | Marca o aviso como visto |
+
+A carteira não tem mais Server Actions próprias. Posição nasce e muda pelo histórico.
 
 ### 4.3 O que não existe hoje
 
-- edição de posição;
+- edição direta de posição;
 - recuperação de senha;
 - endpoint próprio de cotações;
 - health check;
 - API REST de carteira;
-- painel administrativo.
+- painel administrativo;
+- push, e-mail ou job em segundo plano para alertas.
 
 ### 4.4 Proteção de rotas no proxy
 
@@ -140,11 +157,11 @@ Server Actions do Next.js são invocáveis por POST direto, não só pela UI. Po
 
 Regras atuais:
 
-- sem usuário em `/dashboard` ou `/carteira` → redireciona para `/login`;
+- sem usuário em `/dashboard`, `/carteira`, `/historico`, `/analise`, `/mercado`, `/alertas` ou `/ativo` → redireciona para `/login`;
 - com usuário em `/login` ou `/cadastro` → redireciona para `/dashboard`;
 - `/` não é tratada como protegida; a própria página redireciona para `/login`.
 
-O proxy é uma checagem otimista. A documentação do Next.js 16 deixa claro que Proxy/middleware **não** deve ser a única fronteira de autorização. Neste projeto, páginas, layout e actions também chamam `requireUser()`, o que está correto.
+O proxy é uma checagem otimista. Páginas, layout e actions também chamam `requireUser()`, o que está correto.
 
 ---
 
@@ -154,16 +171,12 @@ O proxy é uma checagem otimista. A documentação do Next.js 16 deixa claro que
 
 A aplicação **não abre conexão direta** com o PostgreSQL. Não há `pg`, Prisma, Drizzle nem `DATABASE_URL`.
 
-Caminho real:
-
 ```text
 Next.js
   → @supabase/ssr + @supabase/supabase-js
     → HTTPS (Auth + PostgREST do Supabase)
       → PostgreSQL
 ```
-
-Clientes encontrados:
 
 | Arquivo | Uso |
 |---|---|
@@ -173,43 +186,60 @@ Clientes encontrados:
 | `lib/supabase/env.ts` | Lê URL e chave pública do Supabase |
 | `lib/supabase/auth.ts` | `getAuthClaims()` e `requireUser()` |
 
-A chave usada é a pública do Supabase (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ou fallback `NEXT_PUBLIC_SUPABASE_ANON_KEY`). Isolamento entre usuários depende de **RLS**. Não há `service_role` no código da aplicação.
+A chave usada é a pública do Supabase. Isolamento entre usuários depende de **RLS**. Não há `service_role` no código da aplicação.
 
 ### 5.2 Schema versionado no repositório
 
-O único modelo de dados da aplicação é `public.posicoes`, descrito em `supabase/schema.sql` e repetido em `supabase/posicoes.sql`.
+`supabase/schema.sql` descreve:
 
-Campos:
+- `posicoes` (legado, usado se `operacoes` ainda não existir);
+- `watchlist`, com teto de 10;
+- `operacoes`, com saldo não negativo e data não futura;
+- `proventos`, com data não futura;
+- `alertas`, com teto de 10 ativos no INSERT e no UPDATE.
 
-- `id` UUID, default `gen_random_uuid()`
+Campos de `alertas`:
+
+- `id` UUID
 - `user_id` UUID, default `auth.uid()`, FK para `auth.users` com `ON DELETE CASCADE`
 - `ticker` com check `^[A-Z]{4}[0-9]{1,2}$`
-- `quantidade` numeric, check `> 0`
-- `preco_medio` numeric, check `> 0`
+- `condicao` (`acima` ou `abaixo`)
+- `preco_alvo` numeric `> 0`
+- `ativo` boolean default true
+- `disparado_em` timestamptz null
+- `visto_em` timestamptz null, para o aviso do layout
 - `created_at` timestamptz
-- unique `(user_id, ticker)`
-- índice em `user_id`
+- unique `(user_id, ticker, condicao, preco_alvo)`
+- índice `(user_id, ativo)`
+
+Estados na UI:
+
+- **Vigiando:** `ativo = true` e `disparado_em` nulo
+- **Pausado:** `ativo = false` e `disparado_em` nulo
+- **Disparado em &lt;data&gt;:** `disparado_em` preenchido; o disparo também coloca `ativo = false`
 
 ### 5.3 RLS descrito no SQL
 
-O SQL do repositório:
+Para cada tabela de usuário, o SQL:
 
-- liga RLS em `public.posicoes`;
+- liga RLS;
 - revoga acesso de `anon` e `authenticated`;
 - concede SELECT, INSERT, UPDATE e DELETE só para `authenticated`;
 - restringe SELECT, UPDATE e DELETE a `(select auth.uid()) = user_id`;
-- restringe INSERT com `WITH CHECK ((select auth.uid()) = user_id)`;
-- no UPDATE, usa `USING` e `WITH CHECK`, o que impede reatribuir a linha a outro usuário.
+- restringe INSERT com `WITH CHECK`;
+- no UPDATE, usa `USING` e `WITH CHECK`.
 
-Esse desenho está alinhado com o modelo “cada usuário só vê a própria carteira”.
+SELECT e DELETE no Postgres só aceitam `USING`. `WITH CHECK` vale em INSERT e UPDATE.
+
+O trigger `alertas_enforce_limit` usa `security invoker`, `search_path = public` e advisory lock por usuário. Reativar um alerta também conta no teto de 10.
 
 ### 5.4 Limitação importante desta auditoria
 
-O banco hospedado **não foi inspecionado**. O README pede para colar o SQL no SQL Editor. Não há histórico de migration no repositório.
+O banco hospedado **não foi inspecionado** policy a policy. O README pede para colar o SQL no SQL Editor. Não há histórico de migration no repositório.
 
-Se o SQL não tiver sido aplicado, ou tiver sido aplicado pela metade, o RLS descrito neste PRD **não vale** no ambiente real. Nesse cenário, a chave pública do Supabase combinada com a Data API poderia expor ou permitir alteração indevida de `posicoes`.
+Na verificação local de 26/12/2026, `/alertas` mostrou o aviso de schema: o bloco de `alertas` ainda não estava no banco. Painel, Carteira e Mercado continuaram abrindo.
 
-Há dois arquivos SQL idênticos. Se um for editado e o outro não, o ambiente pode divergir da documentação.
+Há dois arquivos SQL: `schema.sql` (fonte atual) e `posicoes.sql` (recorte antigo). Se um for editado e o outro não, a documentação diverge.
 
 ---
 
@@ -219,116 +249,116 @@ Há dois arquivos SQL idênticos. Se um for editado e o outro não, o ambiente p
 
 Autenticação por e-mail e senha no **Supabase Auth**.
 
-Cadastro:
-
-- exige e-mail e senha;
-- senha mínima de 6 caracteres;
-- se o Supabase não devolver sessão, a UI pede confirmação de e-mail;
-- se houver sessão, redireciona para `/dashboard`.
-
-Login:
-
-- exige e-mail e senha;
-- em falha, devolve mensagem genérica.
-
-Logout:
-
-- chama `signOut()`;
-- revalida o layout;
-- redireciona para `/login`.
-
-Confirmação de e-mail:
-
-- `GET /auth/confirm` lê `token_hash`, `type` e `next`;
-- valida o OTP no Supabase;
-- redireciona para `next` somente se o destino for do mesmo host.
+Cadastro exige e-mail e senha; senha mínima de 6 caracteres. Login em falha devolve mensagem genérica. Logout chama `signOut()` e redireciona para `/login`.
 
 ### 6.2 Sessão
 
 - Cookie gerenciado por `@supabase/ssr`.
 - O proxy chama `supabase.auth.getClaims()`.
 - Páginas e actions chamam `requireUser()`, também via `getClaims()`.
-- Com Cache Components, `getAuthClaims()` espera `io()` antes de validar o JWT, para a leitura de relógio não entrar no shell estático.
+- Com Cache Components, `getAuthClaims()` espera `io()` antes de validar o JWT.
 
-Padrão de cookies da biblioteca `@supabase/ssr`:
-
-- `path: "/"`
-- `sameSite: "lax"`
-- `httpOnly: false`
-- `maxAge` de 400 dias
-
-`httpOnly: false` existe para o cliente de browser conseguir ler a sessão. Neste app, `lib/supabase/client.ts` não é usado, mas o cookie continua legível por JavaScript.
+Padrão de cookies da biblioteca `@supabase/ssr`: `path: "/"`, `sameSite: "lax"`, `httpOnly: false`, `maxAge` de 400 dias.
 
 ### 6.3 Camadas de proteção
 
-1. Proxy bloqueia `/dashboard` e `/carteira` sem claims.
+1. Proxy bloqueia as rotas autenticadas sem claims.
 2. Layout autenticado chama `requireUser()`.
-3. `getUserPositions()`, `addPosition()` e `deletePosition()` chamam `requireUser()`.
+3. Leituras e Server Actions chamam `requireUser()`.
 4. RLS no banco restringe linhas por `user_id`.
-5. Delete ainda filtra `id` e `user_id` na query.
-
-Esse é o desenho certo: o proxy só antecipa o redirect; a autorização real fica perto dos dados.
+5. Mutações ainda filtram `id` e `user_id` na query.
 
 ### 6.4 Modelo de permissão
 
-Há um único papel: usuário autenticado dono das próprias posições.
+Há um único papel: usuário autenticado dono dos próprios dados.
 
-Não há:
-
-- admin;
-- compartilhamento de carteira;
-- papéis diferentes;
-- MFA;
-- recuperação de senha.
+Não há admin, compartilhamento, MFA nem recuperação de senha.
 
 ### 6.5 Lacunas de sessão
 
-- `getClaims()` valida o JWT, mas não consulta o Auth a cada request. Sessão revogada pode continuar válida até o token expirar.
-- Confirmação de e-mail depende da configuração do projeto Supabase, não só do código.
+- `getClaims()` valida o JWT, mas não consulta o Auth a cada request.
+- Confirmação de e-mail depende da configuração do projeto Supabase.
 - Não há fluxo de “esqueci minha senha”.
 
 ---
 
-## 7. Problemas encontrados, vulnerabilidades e criticidade
+## 7. Alertas de preço (Fase 5A)
 
-Escala usada:
+### 7.1 Comportamento
+
+- Só tickers da carteira ou da watchlist.
+- Comparação estrita: `acima` dispara se cotação &gt; alvo; `abaixo` se cotação &lt; alvo. Igual ao alvo não dispara.
+- Posição ou item **Sem cotação** nunca dispara.
+- Avaliação só em Painel, Carteira e Mercado, com as cotações já carregadas.
+- Painel e Carteira só carregam tickers da carteira. Ticker só da watchlist é avaliado no Mercado.
+- Disparo é idempotente: `update ... where id = ... and ativo = true`. Update com 0 linhas é ignorado. Update com erro vai para o console do servidor, não mostra aviso e mantém `ativo = true` para reavaliar depois.
+- O aviso no layout lê só o banco (`disparado_em` preenchido e `visto_em` nulo). Fechar o aviso grava `visto_em`.
+- Reativar limpa `disparado_em` e `visto_em` e avisa que, se o preço já passou do alvo, o alerta dispara na próxima avaliação.
+- Em `/alertas`, a nota fixa diz que os alertas são verificados com cotações de até 30 minutos de atraso, quando o usuário abre Painel, Carteira ou Mercado. Alerta de ativo só da watchlist mostra “Avaliado em /mercado”.
+
+### 7.2 Arquivos da Fase 5A
+
+| Arquivo | Papel |
+|---|---|
+| `supabase/schema.sql` | Tabela, RLS, grants, policies, índice e trigger de teto |
+| `lib/alertas.ts` | Regras puras de condição, estado e pendências |
+| `lib/alertas.test.ts` | Vitest: acima, abaixo, igual ao alvo, cotação nula |
+| `lib/alertas-db.ts` | Leitura, disparo idempotente e avisos não vistos |
+| `lib/alertas-avaliacao.ts` | Avalia com cotações já carregadas, sem nova chamada à brapi |
+| `app/(app)/alertas/page.tsx` | Tela `/alertas` |
+| `app/(app)/alertas/actions.ts` | Criar, pausar, reativar, excluir e marcar visto |
+| `app/(app)/alertas/add-alerta-form.tsx` | Formulário de criação |
+| `app/(app)/alertas/alerta-actions.tsx` | Botões de pausar, reativar e excluir |
+| `components/alertas-aviso.tsx` | Aviso discreto no topo |
+| `components/alertas-schema-notice.tsx` | Aviso quando a tabela ainda não existe |
+| `app/(app)/layout.tsx` | Link Alertas e aviso |
+| `lib/supabase/proxy.ts` | Protege `/alertas` |
+| `app/(app)/dashboard/page.tsx` | Avalia com cotações da carteira |
+| `app/(app)/carteira/page.tsx` | Avalia com cotações da carteira |
+| `app/(app)/mercado/page.tsx` | Avalia com cotações da carteira e da watchlist |
+
+### 7.3 Três pontos de falha
+
+1. SQL não aplicado no projeto hospedado: a tela mostra o aviso de schema e o disparo não ocorre.
+2. Cache de cotação de até 30 minutos, e avaliação só em Painel, Carteira e Mercado: o disparo atrasa; ticker só da watchlist não dispara no Painel/Carteira. A tela `/alertas` informa esse atraso e marca esses alertas com “Avaliado em /mercado”.
+3. Duas abas avaliando ao mesmo tempo: o update com `ativo = true` evita disparo duplo. Zero linhas afetadas é ignorado. Erro de update fica no console do servidor, sem aviso, e o alerta segue ativo para a próxima avaliação. O aviso sempre é lido do banco.
+
+---
+
+## 8. Problemas encontrados, vulnerabilidades e criticidade
+
+Escala:
 
 - **Crítico:** exploração imediata com impacto alto e evidência direta.
 - **Alto:** risco relevante de segurança, dados ou de evoluir o sistema às cegas.
 - **Médio:** falha real, com impacto limitado ou dependente de outra condição.
 - **Baixo:** higiene, manutenção ou risco residual.
 
-Nenhum item foi classificado como Crítico **com base apenas no código**, porque o RLS do SQL está bem escrito. A1 permanece Alto porque o banco real não foi conferido.
+Nenhum item foi classificado como Crítico **com base apenas no código**, porque o RLS do SQL está bem escrito. A1 permanece Alto porque o banco real não foi conferido policy a policy.
 
-### 7.1 Alto
+### 8.1 Alto
 
 #### A1. RLS do banco hospedado não verificado e schema sem migration
 
 **Onde:** `supabase/schema.sql`, `supabase/posicoes.sql`, README.
 
-**Explicação:** o repositório descreve um RLS correto, mas a aplicação depende de SQL colado à mão no projeto Supabase. Sem inspecionar policies, grants e advisors do banco real, não dá para garantir que `anon` está bloqueado e que cada policy existe.
+**Explicação:** o repositório descreve um RLS correto, mas a aplicação depende de SQL colado à mão. Sem inspecionar policies, grants e advisors do banco real, não dá para garantir que `anon` está bloqueado e que cada policy existe. O bloco de `alertas` ainda precisa ser aplicado.
 
-**Impacto:** se o RLS não estiver ativo, a Data API do Supabase pode expor ou permitir alteração de posições de outros usuários, porque o frontend usa a chave pública.
+**Impacto:** se o RLS não estiver ativo, a Data API do Supabase pode expor ou permitir alteração de dados de outros usuários.
 
-**Recomendação:** conferir o projeto hospedado (policies, grants, RLS ligado) e passar a versionar o schema com migrations. Esta auditoria não executou essa conferência e não alterou o banco.
+**Recomendação:** conferir o projeto hospedado e passar a versionar o schema com migrations. Rodar o bloco de alertas no SQL Editor.
 
 #### A2. Sem limite de tentativas em login, cadastro e Server Actions
 
-**Onde:** `app/auth/actions.ts`, `app/(app)/carteira/actions.ts`.
+**Onde:** `app/auth/actions.ts` e as actions autenticadas.
 
-**Explicação:** `login`, `signup`, `addPosition` e `deletePosition` aceitam POST sem throttling na aplicação. O Supabase tem alguns limites próprios, mas a aplicação não implementa proteção adicional.
+**Impacto:** tentativa de senha em massa; abuso de cadastro; com uma conta válida, muitas cargas de carteira e cotações.
 
-**Impacto:** tentativa de senha em massa; abuso de cadastro; com uma conta válida, muitas cargas de carteira e cotações, consumindo cota da brapi e tempo de função.
-
-**Recomendação:** rate limit por IP e por e-mail no login/cadastro; limite de posições por usuário; limite de chamadas à brapi; captcha se o cadastro continuar público.
+**Recomendação:** rate limit por IP e por e-mail; manter os tetos de watchlist e alertas; captcha se o cadastro continuar público.
 
 #### A3. Senha mínima de 6 caracteres
 
-**Onde:** `app/auth/actions.ts`, `app/cadastro/signup-form.tsx`.
-
-**Explicação:** o cadastro aceita qualquer senha com 6 caracteres, sem complexidade e sem bloqueio de senhas comuns.
-
-**Impacto:** combinado com A2, contas ficam fáceis de adivinhar.
+**Onde:** `app/auth/actions.ts`.
 
 **Recomendação:** mínimo de 10 a 12 caracteres, bloqueio de senhas comuns e fluxo de recuperação de senha.
 
@@ -336,300 +366,189 @@ Nenhum item foi classificado como Crítico **com base apenas no código**, porqu
 
 **Onde:** `README.md`.
 
-**Explicação:** o README publica e-mail e senha da conta demo.
+**Recomendação:** senha forte só em ambiente de demo, ou conta demo somente leitura. Rotacionar a senha se o site estiver ou ficar público.
 
-**Impacto:** se o deploy ficar público, qualquer pessoa entra nessa conta. O RLS deve impedir ver carteiras alheias, mas a conta demo pode ser abusada e a cota da brapi pode ser consumida. Também há risco se alguém gravar dado real nessa conta.
-
-**Recomendação:** senha forte só em ambiente de demo, ou conta demo somente leitura. Não reutilizar essa senha em contas reais. Rotacionar a senha se o site estiver ou ficar público.
-
-#### A5. Cobertura de testes igual a zero
-
-**Onde:** repositório inteiro.
-
-**Explicação:** não há teste unitário, de integração nem e2e. Não há script `test` no `package.json`.
-
-**Impacto:** regressão de auth, RLS, validação de ticker ou fallback de cotação passa despercebida. Novas implementações ficam sem rede de segurança.
-
-**Recomendação:** ver seção 12.
-
-### 7.2 Médio
+### 8.2 Médio
 
 #### M1. Cadastro devolve `error.message` do Supabase
 
-**Onde:** `app/auth/actions.ts`, função `signup`.
-
-**Explicação:** o login usa texto genérico. O cadastro devolve a mensagem original do provedor.
-
-**Impacto:** a mensagem pode revelar se o e-mail já existe (enumeração de usuário) ou detalhes internos do Auth.
-
-**Recomendação:** mensagens genéricas no cadastro; logar o detalhe só no servidor.
+O login usa texto genérico. O cadastro devolve a mensagem original do provedor, o que pode enumerar e-mail.
 
 #### M2. Sem headers de segurança na aplicação
 
-**Onde:** `next.config.ts`.
-
-**Explicação:** não há CSP, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy` nem `Permissions-Policy` configurados na aplicação. Headers de produção não foram inspecionados porque o deploy pediu login da Vercel.
-
-**Impacto:** a aplicação fica mais exposta a clickjacking e a XSS futuro. Como o cookie de sessão é legível por JavaScript (`httpOnly: false`), um XSS teria impacto maior. Hoje não há `dangerouslySetInnerHTML`.
-
-**Recomendação:** definir headers no Next.js ou na Vercel; CSP restritiva.
+Não há CSP, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy` nem `Permissions-Policy` em `next.config.ts`. O cookie de sessão continua legível por JavaScript.
 
 #### M3. Superfície PostgREST além da UI
 
-**Onde:** modelo Supabase + chave pública.
-
-**Explicação:** quem tiver a chave pública e um JWT válido pode chamar `/rest/v1/posicoes` direto, sem passar pela UI. A UI não oferece UPDATE, mas o grant SQL permite UPDATE das próprias linhas.
-
-**Impacto:** com o RLS do SQL, o usuário só vê e altera os próprios dados. Sem esse RLS, vira vazamento entre usuários. Também permite gravar valores que a UI até valida, se a chamada for feita direto na API.
-
-**Recomendação:** manter RLS; considerar grant só do que a UI usa; nunca usar `service_role` no frontend; manter checks no banco.
+Quem tiver a chave pública e um JWT válido pode chamar `/rest/v1/` direto. Com o RLS do SQL, o usuário só vê e altera os próprios dados.
 
 #### M4. Números financeiros em `Number` e sem teto
 
-**Onde:** `app/(app)/carteira/actions.ts`, `lib/portfolio.ts`, `supabase/schema.sql`.
+Quantidade, preço e `preco_alvo` são `numeric` no banco e `number` no JavaScript, sem máximo declarado.
 
-**Explicação:** quantidade e preço médio são `numeric` no banco, sem precisão declarada, e `number` no JavaScript. A validação exige valor positivo, mas não define máximo.
+#### M5. Cotações sequenciais, sem teto de tickers da carteira
 
-**Impacto:** valores enormes ou com muitas casas decimais podem perder precisão e distorcer o painel.
+Cada ticker gera um request à brapi, em fila, com timeout de 8 segundos. Watchlist e alertas ativos têm teto de 10; a carteira não tem teto equivalente no banco.
 
-**Recomendação:** `numeric(18,6)` ou equivalente, teto na validação e, se a precisão importar, decimal no cálculo.
+#### M6. Sem tratamento global de erro
 
-#### M5. Cotações sequenciais, sem teto de tickers
+Não há `error.tsx`, `not-found.tsx` de aplicação além do `notFound()` do ativo, nem `global-error.tsx`.
 
-**Onde:** `lib/quotes.ts`, `lib/positions.ts`.
+#### M7. Validação de e-mail só no HTML
 
-**Explicação:** cada ticker gera um request à brapi, em fila, com timeout de 8 segundos. A fila em memória não vale entre instâncias serverless. Não há limite de posições por usuário.
+As Server Actions de login e cadastro só exigem campos não vazios.
 
-**Impacto:** muitas posições alongam o request, podem estourar timeout e aumentam custo/cota da API externa.
+#### M8. Confirmação de e-mail com `type` sem allowlist
 
-**Recomendação:** busca em lote na API da brapi, limite de posições por usuário e cache compartilhado.
+O handler faz cast de `type` para `EmailOtpType`. O redirect `next` está restrito ao mesmo host.
 
-#### M6. Exclusão silenciosa
+#### M9. Alertas dependem da visita a três telas
 
-**Onde:** `app/(app)/carteira/actions.ts`, `delete-position-button.tsx`.
+Não há job, push nem avaliação em `/alertas`. O usuário só vê o disparo depois de abrir Painel, Carteira ou Mercado, e o aviso pode aparecer na navegação seguinte se o layout ler o banco antes do disparo da página.
 
-**Explicação:** `deletePosition` ignora erro do banco e UUID inválido. A UI não pede confirmação.
+### 8.3 Baixo
 
-**Impacto:** o usuário pode achar que removeu a posição quando a operação falhou; exclusão acidental é fácil.
+| ID | Problema | Recomendação |
+|---|---|---|
+| B1 | `lib/supabase/client.ts` sem uso | Remover ou passar a usar de forma consciente. |
+| B2 | `.env.example` e ambiente local podem divergir no nome da chave | Alinhar exemplo, README e ambiente. O código aceita publishable e anon key. |
+| B3 | `server-only` importado sem declaração explícita no `package.json` | Declarar a dependência. |
+| B4 | SQL duplicado (`schema.sql` e `posicoes.sql`) | Manter uma única fonte de verdade. |
+| B5 | Sem CI | Pipeline com lint, typecheck e testes. |
+| B6 | `/` sempre vai para `/login` | Redirecionar `/` conforme a sessão. |
+| B7 | README e prints desatualizados | Atualizar texto e capturas para histórico, análise, mercado e alertas. |
+| B8 | Sem tipos gerados do banco | Gerar tipos do schema Supabase. |
+| B9 | Dependências com `^` | Pinar versões de runtime e atualizar com intenção. |
+| B10 | Testes só das regras puras | Faltam testes de Server Actions, proxy e RLS. |
 
-**Recomendação:** devolver erro para a UI e confirmar a exclusão.
+Itens da auditoria de 23/12 que **deixaram de valer**:
 
-#### M7. Sem tratamento global de erro
-
-**Onde:** `app/`.
-
-**Explicação:** não há `error.tsx`, `not-found.tsx` nem `global-error.tsx`. Falha ao carregar posições vira exceção genérica (`Não foi possível carregar as posições.`).
-
-**Impacto:** experiência ruim e pouca previsibilidade quando o banco ou a sessão falham.
-
-**Recomendação:** boundaries com mensagem estável e log no servidor.
-
-#### M8. Validação de e-mail só no HTML
-
-**Onde:** `app/auth/actions.ts`, formulários de login e cadastro.
-
-**Explicação:** as Server Actions só exigem campos não vazios. O `type="email"` do formulário não protege a action, que pode ser chamada direto.
-
-**Impacto:** entradas inválidas chegam ao Supabase; mensagens e comportamento ficam menos previsíveis.
-
-**Recomendação:** validar formato e tamanho do e-mail no servidor.
-
-#### M9. Confirmação de e-mail com `type` sem allowlist
-
-**Onde:** `app/auth/confirm/route.ts`.
-
-**Explicação:** o handler faz cast de `type` para `EmailOtpType`. O redirect `next` está bem restrito ao mesmo host, o que evita open redirect óbvio.
-
-**Impacto:** tipos inesperados tendem a falhar no `verifyOtp`, mas a allowlist deixa o contrato explícito e reduz superfície.
-
-**Recomendação:** aceitar só os tipos esperados (`signup`, `email`, `recovery` e outros realmente usados).
-
-### 7.3 Baixo
-
-| ID | Problema | Explicação | Recomendação |
-|---|---|---|---|
-| B1 | `lib/supabase/client.ts` sem uso | Cliente de browser existe, mas nenhum arquivo o importa. | Remover ou passar a usar de forma consciente, sabendo que o browser falaria direto com o Supabase. |
-| B2 | `.env.example` e `.env.local` divergem no nome da chave | O exemplo pede `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; o ambiente local usa `NEXT_PUBLIC_SUPABASE_ANON_KEY`. O código aceita os dois. | Alinhar exemplo, README e ambiente. |
-| B3 | `server-only` não declarado | `lib/positions.ts` e `lib/quotes.ts` importam `server-only`. O pacote não está no `package.json`; o Next resolve pelo compilado interno. | Declarar a dependência de forma explícita. |
-| B4 | SQL duplicado | `schema.sql` e `posicoes.sql` estão idênticos. | Manter uma única fonte de verdade. |
-| B5 | Sem CI e sem `engines` | Não há pipeline. `supabase-js` pede Node >= 22; `@types/node` está em `^20`. | CI com lint/typecheck/testes e versão de Node explícita. |
-| B6 | `/` sempre vai para `/login` | Usuário logado só chega ao painel no segundo redirect, porque o proxy manda `/login` para `/dashboard`. | Redirecionar `/` conforme a sessão. |
-| B7 | SVGs padrão em `public/` | `file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg` parecem resto do scaffold. | Remover o que não for usado. |
-| B8 | Sem tipos gerados do banco | Queries usam strings e casts manuais (`PositionRow`). | Gerar tipos do schema Supabase. |
-| B9 | Dependências com `^` | Fora Next/React, o `package.json` usa intervalos. O lockfile reduz o risco atual. | Pinar versões de runtime e atualizar com intenção. |
+- ausência total de testes (A5 antigo): agora há Vitest e `npm test`;
+- exclusão silenciosa de posição: a carteira não exclui posição direto; o histórico devolve erro;
+- actions `addPosition` / `deletePosition`: não existem mais.
 
 ---
 
-## 8. Validação e tratamento de erros
+## 9. Validação e tratamento de erros
 
-### 8.1 O que já está bem feito
+### 9.1 O que já está bem feito
 
-- Ticker é normalizado para maiúsculas e validado com o mesmo padrão do banco (`PETR4`, `BOVA11`).
-- Quantidade e preço médio precisam ser números positivos; notação científica é rejeitada.
-- Vírgula decimal é aceita (`32,50`).
-- UUID da exclusão é validado.
-- Unique de ticker vira mensagem amigável quando o Postgres devolve `23505`.
+- Ticker normalizado para maiúsculas e validado com o mesmo padrão do banco.
+- Números positivos rejeitam notação científica; vírgula decimal é aceita.
+- UUID de exclusão e de pausa/reativação é validado.
+- Unique e tetos do banco viram mensagem amigável (`23505`, `P0001`).
 - Falha da brapi não derruba a carteira: o ativo aparece como “Sem cotação”.
 - Insert não envia `user_id` pelo cliente; o banco usa `auth.uid()`.
+- Alerta recusa ticker fora da carteira e da watchlist.
+- Tabela ausente vira aviso para rodar o SQL, sem derrubar Painel, Carteira ou Mercado.
 
-### 8.2 O que falta
+### 9.2 O que falta
 
-- Não há schema de validação compartilhado (Zod ou similar).
-- Não há teto de quantidade e preço.
-- Não há validação de e-mail no servidor.
-- Cadastro vaza mensagem do provedor.
-- Delete não informa falha.
-- Não há boundary de erro.
-- Logs de cotação registram ticker e falha; nesta auditoria não foi visto token sendo logado.
+- schema de validação compartilhado (Zod ou similar);
+- teto de quantidade, preço e preço alvo;
+- validação de e-mail no servidor;
+- mensagens genéricas no cadastro;
+- boundary de erro global.
 
 ---
 
-## 9. Credenciais e informações sensíveis
+## 10. Credenciais e informações sensíveis
 
-### 9.1 O que foi verificado
-
-- `.env.local` está no `.gitignore` e **não** está no Git.
+- `.env.local` está no `.gitignore` e não deve ser versionado.
 - Só `.env.example` está versionado, sem valores.
 - Não há `service_role` no código.
 - `BRAPI_TOKEN` fica no servidor.
 - A chave Supabase pública no browser é esperada nesse modelo, **desde que** o RLS esteja ativo.
-- Arquivos `.env.local` e `.env` não aparecem no histórico Git como arquivos commitados.
-- Variáveis locais presentes, só pelos nomes: URL do Supabase, anon key e token da brapi. Os valores não foram copiados para este documento.
-
-### 9.2 Riscos residuais
-
 - README expõe a senha da conta demo (A4).
-- Se a anon/publishable key for usada sem RLS efetivo, o isolamento entre usuários cai (A1).
-- Cookie de sessão legível por JavaScript aumenta o impacto de XSS (M2).
 
-### 9.3 O que esta auditoria deliberadamente não fez
-
-- Não leu nem publicou valores de `.env.local`.
-- Não vasculhou o histórico Git em busca de strings secretas, para não expor credencial.
-- Não acessou o painel do Supabase nem o banco.
+Esta revisão não publicou valores de `.env.local` e não alterou o banco hospedado.
 
 ---
 
-## 10. Dependências e segurança de supply chain
+## 11. Dependências e segurança de supply chain
 
-`npm audit` local, somente leitura: **0 vulnerabilidades**.
+`npm audit` local em 26/12/2026: **0 vulnerabilidades**.
 
-Versões travadas no lockfile no momento da auditoria:
-
-| Pacote | Versão |
+| Pacote | Versão no `package.json` |
 |---|---|
 | `next` | 16.5.3 |
 | `react` / `react-dom` | 19.3.1 |
-| `@supabase/ssr` | 0.12.7 |
-| `@supabase/supabase-js` | 2.120.1 |
+| `@supabase/ssr` | ^0.12.7 |
+| `@supabase/supabase-js` | ^2.120.1 |
+| `vitest` | ^5.1.2 |
 | `tailwindcss` | 4.3.3 |
-| `eslint-config-next` | 16.5.3 |
 
-`next@16.5.3` inclui o security release de 15/12/2026. Advisories recentes que afetavam até 16.5.1 não se aplicam a esta versão.
-
-O risco atual de dependência é baixo. O risco futuro está no `^` de pacotes Supabase e no CLI `supabase` como devDependency sem pinagem rígida no `package.json`. Nada foi atualizado nesta auditoria.
+O risco atual de dependência é baixo. O risco futuro está no `^` de pacotes Supabase e no CLI `supabase` como devDependency.
 
 ---
 
-## 11. Organização e manutenção do código
+## 12. Organização e manutenção do código
 
-A base é pequena e legível. A separação `app` / `lib` / `components` funciona para o tamanho atual.
+A base continua legível. A separação `app` / `lib` / `components` funciona para o tamanho atual.
 
 Pontos de atrito:
 
 - schema fora do fluxo de migration;
-- dois SQLs iguais;
+- dois SQLs;
 - cliente browser morto;
-- flags `cacheComponents` e `partialPrefetching` exigem cuidado com auth; o código já trata `io()` em `getClaims()`;
-- `requireUser()` se repete em layout, páginas e actions. Isso é aceitável agora, mas um módulo único de acesso a dados reduz esquecimento quando surgirem novas rotas;
-- não há tipos gerados do banco;
-- não há CI.
-
-Não há mistura grave de responsabilidades. O maior risco de manutenção é evoluir auth e banco sem testes e sem schema versionado.
+- flags `cacheComponents` e `partialPrefetching` exigem cuidado com auth;
+- README desatualizado em relação às telas atuais;
+- testes cobrem regras puras, não o fluxo autenticado ponta a ponta.
 
 ---
 
-## 12. Cobertura de testes
+## 13. Cobertura de testes
 
-Cobertura atual: **nenhum teste**.
+`npm test` em 26/12/2026: 6 arquivos, 52 testes, todos passando.
 
-Não há:
+Arquivos:
 
-- `*.test.*` / `*.spec.*`;
-- Vitest, Jest ou Playwright;
-- script `test`;
-- CI.
+- `lib/alertas.test.ts`
+- `lib/operacoes.test.ts`
+- `lib/analise.test.ts`
+- `lib/market-list.test.ts`
+- `lib/proventos.test.ts`
+- `lib/indicators.test.ts`
 
-Mínimo recomendado antes de novas features:
-
-1. unitário de `lib/portfolio.ts` (arredondamento, rentabilidade, posição sem cotação);
-2. unitário da validação de ticker, quantidade e preço médio;
-3. Server Actions de carteira com sessão ausente, UUID inválido e ticker duplicado;
-4. proxy: anônimo em `/carteira` vai para `/login`; logado em `/login` vai para `/dashboard`;
-5. contrato de RLS: usuário A não lê nem apaga posição do usuário B;
-6. fallback de cotação quando a brapi falha ou o token está ausente.
+Ainda não há teste de Server Actions, proxy, RLS nem e2e.
 
 ---
 
-## 13. Plano de melhorias priorizado
+## 14. Plano de melhorias priorizado
 
-### 13.1 Antes de qualquer feature nova
-
-1. Conferir no Supabase se RLS, grants e policies de `posicoes` estão iguais ao SQL. Esta auditoria não alterou o banco; essa conferência é o próximo passo operacional.
+1. Rodar o bloco de `alertas` no SQL Editor e conferir RLS, grants e policies de todas as tabelas.
 2. Trocar aplicação manual de SQL por migrations versionadas e uma única fonte de schema.
-3. Rate limit em login/cadastro e teto de posições por usuário.
+3. Rate limit em login/cadastro.
 4. Endurecer senha e criar recuperação de senha.
 5. Tirar ou rotacionar a senha demo do README se o deploy for ou ficar público.
-6. Criar a primeira suíte de testes de auth, actions e RLS.
-
-### 13.2 Em seguida
-
+6. Testes de actions, proxy e RLS.
 7. Mensagens genéricas no cadastro e validação de e-mail no servidor.
 8. Headers de segurança e CSP.
-9. Tipos `numeric` com precisão, tetos e confirmação/erro na exclusão.
-10. Busca de cotações em lote, com limite e cache.
-11. `error.tsx` e allowlist em `/auth/confirm`.
-
-### 13.3 Base de manutenção
-
-12. CI com lint, typecheck e testes.
-13. Remover código morto, alinhar `.env.example` com o ambiente real, declarar `server-only`, pinar dependências.
-14. Gerar tipos do banco e um módulo único de acesso a `posicoes`.
-15. Revisar cookie/sessão: necessidade real de `httpOnly: false` e tempo de vida.
+9. Tipos `numeric` com precisão e tetos.
+10. CI com lint, typecheck e testes.
+11. Atualizar README e prints.
 
 ---
 
-## 14. Conclusão
+## 15. Conclusão
 
-A arquitetura atual é um BFF simples: Next.js no meio, Supabase Auth + PostgREST no fundo, RLS como fronteira real de dados.
+A arquitetura continua um BFF simples: Next.js no meio, Supabase Auth + PostgREST no fundo, RLS como fronteira real de dados.
 
-O código da aplicação já evita erros comuns:
+A Fase 5A acrescenta alertas dentro do app, sem push e sem chamada nova à brapi. O disparo depende da visita a Painel, Carteira ou Mercado e do SQL aplicado no banco.
 
-- `service_role` no cliente;
-- Server Action de carteira sem autenticação;
-- filtro de dono só no frontend.
-
-O que impede tratar o projeto como pronto para crescer é operacional:
-
-- schema não versionado;
-- RLS do banco não conferido nesta auditoria;
-- zero testes;
-- auth sem throttling;
-- senha fraca.
-
-A recomendação é começar por esses pontos antes de novas implementações.
+O que ainda impede tratar o projeto como pronto para crescer é operacional: schema colado à mão, RLS do banco não conferido nesta revisão, auth sem throttling e senha fraca.
 
 ---
 
-## 15. Inventário rápido dos arquivos analisados
+## 16. Inventário rápido dos arquivos analisados
 
-- `package.json`, `package-lock.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`
+- `package.json`, `package-lock.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.mts`
 - `proxy.ts`
 - `app/layout.tsx`, `app/page.tsx`, `app/globals.css`
 - `app/login/*`, `app/cadastro/*`, `app/auth/actions.ts`, `app/auth/confirm/route.ts`
-- `app/(app)/layout.tsx`, `app/(app)/dashboard/page.tsx`, `app/(app)/carteira/*`
-- `lib/positions.ts`, `lib/portfolio.ts`, `lib/quotes.ts`
-- `lib/supabase/auth.ts`, `client.ts`, `env.ts`, `proxy.ts`, `server.ts`
+- `app/(app)/layout.tsx`, `dashboard`, `carteira`, `historico`, `analise`, `mercado`, `alertas`, `ativo/[ticker]`
+- `lib/*.ts` de dados, cotações, mercado, análise e alertas
+- `lib/supabase/*`
 - `components/*`
 - `supabase/schema.sql`, `supabase/posicoes.sql`
 - `.env.example`, `.gitignore`, `README.md`

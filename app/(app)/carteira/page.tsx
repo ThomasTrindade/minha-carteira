@@ -3,6 +3,7 @@ import Link from "next/link";
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
+import { avaliarAlertasComCotacoes } from "@/lib/alertas-avaliacao";
 import { getUserPositions } from "@/lib/positions";
 import {
   formatCurrency,
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
 async function CarteiraContent() {
   const { positions, quotesFallback, operacoesUnavailable } =
     await getUserPositions();
+  await avaliarAlertasComCotacoes(positions);
 
   return (
     <div className="flex flex-col gap-6">

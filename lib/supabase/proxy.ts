@@ -65,6 +65,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/historico") ||
     pathname.startsWith("/analise") ||
     pathname.startsWith("/mercado") ||
+    pathname.startsWith("/alertas") ||
     pathname.startsWith("/ativo");
 
   if (!user && isProtectedPage) {

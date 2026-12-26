@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
+import { avaliarAlertasComCotacoes } from "@/lib/alertas-avaliacao";
 import { getUserPositions } from "@/lib/positions";
 import {
   formatCurrency,
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 async function DashboardContent() {
   const { positions, quotesFallback, realizedResult, operacoesUnavailable } =
     await getUserPositions();
+  await avaliarAlertasComCotacoes(positions);
   const quotedPositions = positions.filter(hasQuote);
   const missingQuoteCount = positions.length - quotedPositions.length;
   const invested = positions.reduce(

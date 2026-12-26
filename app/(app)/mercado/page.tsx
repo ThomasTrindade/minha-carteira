@@ -7,6 +7,7 @@ import { RemoveWatchlistButton } from "@/app/(app)/mercado/remove-watchlist-butt
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
+import { avaliarAlertasComCotacoes } from "@/lib/alertas-avaliacao";
 import { getMarketScreen } from "@/lib/market";
 import { formatCurrency, formatQuantity } from "@/lib/portfolio";
 import { requireUser } from "@/lib/supabase/auth";
@@ -25,6 +26,7 @@ async function MercadoContent({ searchParams }: MercadoPageProps) {
 
   const { ticker } = await searchParams;
   const screen = await getMarketScreen(ticker);
+  await avaliarAlertasComCotacoes(screen.items);
   const selected = screen.selectedItem;
 
   const list = (

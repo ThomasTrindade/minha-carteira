@@ -378,3 +378,102 @@ create trigger proventos_validar_linha_before_write
   before insert or update on public.proventos
   for each row
   execute function public.proventos_validar_linha();
+
+-- Alertas. Se as tabelas anteriores já existem, rode só este bloco.
+-- Pode rodar de novo: a tabela, as policies e o trigger são recriados sem apagar alertas.
+-- SELECT e DELETE no Postgres só aceitam USING; WITH CHECK vale em INSERT e UPDATE.
+
+create table if not exists public.alertas (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid()
+    references auth.users (id) on delete cascade,
+  ticker text not null check (ticker ~ '^[A-Z]{4}[0-9]{1,2}$'),
+  condicao text not null check (condicao in ('acima', 'abaixo')),
+  preco_alvo numeric not null check (preco_alvo > 0),
+  ativo boolean not null default true,
+  disparado_em timestamptz,
+  visto_em timestamptz,
+  created_at timestamptz not null default now(),
+  constraint alertas_user_ticker_condicao_preco_key
+    unique (user_id, ticker, condicao, preco_alvo)
+);
+
+create index if not exists alertas_user_id_ativo_idx
+  on public.alertas (user_id, ativo);
+
+alter table public.alertas enable row level security;
+
+revoke all on table public.alertas from anon, authenticated;
+
+grant select, insert, update, delete on table public.alertas to authenticated;
+
+drop policy if exists "alertas_select_own" on public.alertas;
+create policy "alertas_select_own"
+  on public.alertas
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "alertas_insert_own" on public.alertas;
+create policy "alertas_insert_own"
+  on public.alertas
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "alertas_update_own" on public.alertas;
+create policy "alertas_update_own"
+  on public.alertas
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "alertas_delete_own" on public.alertas;
+create policy "alertas_delete_own"
+  on public.alertas
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create or replace function public.alertas_enforce_limit()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if new.ativo is not true then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' and old.ativo is true then
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended('alertas:' || new.user_id::text, 0)
+  );
+
+  if (
+    select count(*)
+    from public.alertas
+    where user_id = new.user_id
+      and ativo = true
+      and id is distinct from new.id
+  ) >= 10 then
+    raise exception 'alertas_limit'
+      using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.alertas_enforce_limit() from public, anon, authenticated;
+
+drop trigger if exists alertas_limit_before_write on public.alertas;
+create trigger alertas_limit_before_write
+  before insert or update on public.alertas
+  for each row
+  execute function public.alertas_enforce_limit();

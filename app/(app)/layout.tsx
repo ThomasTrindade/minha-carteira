@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { AlertasAviso } from "@/components/alertas-aviso";
 import { LogoutButton } from "@/components/logout-button";
+import { getAlertasNaoVistos } from "@/lib/alertas-db";
+import { formatCurrency } from "@/lib/portfolio";
 import { requireUser } from "@/lib/supabase/auth";
 import { Suspense } from "react";
 
@@ -43,10 +46,35 @@ async function AuthenticatedHeader() {
           >
             Mercado
           </Link>
+          <Link
+            href="/alertas"
+            className="rounded-full px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            Alertas
+          </Link>
           <LogoutButton />
         </nav>
       </div>
     </header>
+  );
+}
+
+async function AlertasAvisoLoader() {
+  await requireUser();
+  // O aviso sai só do banco: disparado_em preenchido e visto_em nulo.
+  const { alertas } = await getAlertasNaoVistos();
+
+  if (alertas.length === 0) {
+    return null;
+  }
+
+  return (
+    <AlertasAviso
+      items={alertas.map((alerta) => ({
+        id: alerta.id,
+        texto: `${alerta.ticker} ${alerta.condicao} de ${formatCurrency(alerta.precoAlvo)}`,
+      }))}
+    />
   );
 }
 
@@ -61,6 +89,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         }
       >
         <AuthenticatedHeader />
+      </Suspense>
+      <Suspense fallback={null}>
+        <AlertasAvisoLoader />
       </Suspense>
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {children}

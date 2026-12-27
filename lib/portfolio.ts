@@ -4,6 +4,7 @@ export type Position = {
   quantity: number;
   averagePrice: number;
   quote: number | null;
+  dayChange: number | null;
 };
 
 export function hasQuote(

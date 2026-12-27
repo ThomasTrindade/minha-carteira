@@ -23,7 +23,7 @@ A conta já tem 5 posições fictícias: PETR4, VALE3, ITUB4, WEGE3 e BBAS3.
 - Gráfico de candles com indicadores (SMA, Bollinger, RSI e MACD)
 - Watchlist no Mercado
 - Histórico de compras e vendas, com preço médio calculado a partir das operações
-- Análise de alocação e custo, e lançamento de proventos
+- Análise de alocação, custo, mapa de calor, resultado por ativo e proventos por mês
 - Alertas de preço, avaliados ao abrir Painel, Carteira ou Mercado
 
 ## Tecnologias
@@ -35,6 +35,7 @@ A conta já tem 5 posições fictícias: PETR4, VALE3, ITUB4, WEGE3 e BBAS3.
 - Supabase (Auth e Postgres com RLS)
 - brapi.dev (cotações e histórico)
 - lightweight-charts
+- Recharts
 - Vitest
 - Playwright
 

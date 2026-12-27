@@ -34,6 +34,7 @@ function position(
     quantity: partial.quantity ?? 10,
     averagePrice: partial.averagePrice ?? 10,
     quote: partial.quote === undefined ? 12 : partial.quote,
+    dayChange: partial.dayChange === undefined ? 0.01 : partial.dayChange,
   };
 }
 

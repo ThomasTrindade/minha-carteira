@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlocacaoChart } from "@/app/(app)/analise/analise-charts";
+import { TreemapLazy } from "@/app/(app)/dashboard/treemap-lazy";
 import { AnimatedNumber } from "@/components/animated-number";
 import { GridItem, PageGrid } from "@/components/page-grid";
 import { PageSkeleton } from "@/components/page-skeleton";
@@ -11,6 +11,7 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { UiCard } from "@/components/ui-card";
 import { avaliarAlertasComCotacoes } from "@/lib/alertas-avaliacao";
 import { alocacaoPorAtivo, notaSemCotacao } from "@/lib/analise";
+import { dadosTreemap } from "@/lib/graficos";
 import { getUserPositions } from "@/lib/positions";
 import {
   formatCurrency,
@@ -37,6 +38,7 @@ async function DashboardContent() {
   );
   const summary = getPortfolioSummary(quotedPositions);
   const alocacao = alocacaoPorAtivo(positions);
+  const treemap = dadosTreemap(positions);
   const notaCotacao = notaSemCotacao(alocacao.semCotacao);
 
   return (
@@ -107,15 +109,15 @@ async function DashboardContent() {
         </GridItem>
         <GridItem>
           <UiCard>
-            <h2 className="text-sm font-medium text-muted">Alocação por ativo</h2>
+            <h2 className="text-sm font-medium text-muted">Mapa de calor</h2>
             <p className="reading mt-1 text-xs text-muted">
-              Valor de mercado das posições com cotação.
+              Mapa de calor pelo valor de mercado das posições com cotação.
             </p>
             {notaCotacao ? (
               <p className="mt-2 text-sm text-muted">{notaCotacao}</p>
             ) : null}
             <div className="mt-4">
-              <AlocacaoChart fatias={alocacao.fatias} />
+              <TreemapLazy blocos={treemap.blocos} notaSemCotacao={null} />
             </div>
           </UiCard>
         </GridItem>

@@ -135,11 +135,13 @@ export async function getUserPositions(): Promise<UserPortfolio> {
   }
 
   let quotes: Record<string, number> = {};
+  let dayChanges: Record<string, number | null> = {};
   let failedTickers = records.map((row) => row.ticker.trim().toUpperCase());
 
   try {
     const result = await getQuotes(records.map((row) => row.ticker));
     quotes = result.quotes;
+    dayChanges = result.dayChanges;
     failedTickers = result.failedTickers;
   } catch (error) {
     const message = error instanceof Error ? error.message : "erro desconhecido";
@@ -153,6 +155,9 @@ export async function getUserPositions(): Promise<UserPortfolio> {
     const liveQuote = quotes[ticker];
     const quote =
       failed.has(ticker) || liveQuote === undefined ? null : liveQuote;
+    const liveDayChange = dayChanges[ticker];
+    const dayChange =
+      quote === null || liveDayChange === undefined ? null : liveDayChange;
 
     return {
       id: row.id,
@@ -160,6 +165,7 @@ export async function getUserPositions(): Promise<UserPortfolio> {
       quantity: row.quantity,
       averagePrice: row.averagePrice,
       quote,
+      dayChange,
     };
   });
 

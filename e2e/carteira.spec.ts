@@ -72,6 +72,45 @@ test("login correto e logout", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("painel e análise mostram os gráficos novos depois da compra", async ({
+  page,
+}) => {
+  await loginAsTestUser(page);
+  await registrarCompra(page);
+
+  await page.goto("/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Painel", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /Mapa de calor da carteira/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resultado" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Resultado", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Variação do dia" }).click();
+  await expect(
+    page.getByRole("img", { name: /cor pela variação do dia/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Variação do dia", exact: true }),
+  ).toBeVisible();
+
+  await page.goto("/analise");
+  await expect(
+    page.getByRole("heading", { name: "Análise", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Mapa de calor", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Resultado por ativo", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Proventos por mês", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Sem proventos lançados")).toBeVisible();
+});
+
 test("registrar uma compra mostra posição e preço médio corretos", async ({
   page,
 }) => {

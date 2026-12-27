@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AddProventoForm } from "@/app/(app)/analise/add-provento-form";
 import { AnaliseCharts } from "@/app/(app)/analise/analise-charts";
+import { AnaliseChartsLazy } from "@/app/(app)/analise/analise-charts-lazy";
 import { DeleteProventoButton } from "@/app/(app)/analise/delete-provento-button";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
@@ -15,6 +16,11 @@ import {
   serieValorInvestido,
   totaisProventos,
 } from "@/lib/analise";
+import {
+  dadosResultadoPorAtivo,
+  dadosTreemap,
+  serieProventosPorMes,
+} from "@/lib/graficos";
 import { hojeSaoPaulo } from "@/lib/operacoes";
 import { getUserOperacoes } from "@/lib/operacoes-db";
 import { getUserPositions } from "@/lib/positions";
@@ -67,6 +73,12 @@ async function AnaliseContent() {
   const notaCotacao = notaSemCotacao(alocacao.semCotacao);
   const custoIndisponivel =
     operacoesUnavailable || operacoesLeituraIndisponivel;
+  const treemap = dadosTreemap(positions);
+  const barrasResultado = dadosResultadoPorAtivo(positions);
+  const serieProventos = serieProventosPorMes(
+    proventosUnavailable ? [] : proventos,
+    ano,
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -156,6 +168,14 @@ async function AnaliseContent() {
         pontos={pontosCusto}
         notaSemCotacao={notaCotacao}
         custoIndisponivel={custoIndisponivel}
+      />
+      <AnaliseChartsLazy
+        blocos={treemap.blocos}
+        barras={barrasResultado}
+        serieProventos={serieProventos}
+        notaSemCotacao={notaCotacao}
+        semLancamentos={!proventosUnavailable && proventos.length === 0}
+        proventosIndisponiveis={proventosUnavailable}
       />
       <section className="flex flex-col gap-4">
         <div>

@@ -9,8 +9,7 @@ import { useActionState } from "react";
 
 const initialState: ProventoFormState = {};
 const ERROR_ID = "provento-error";
-const FIELD_CLASS =
-  "h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950";
+const FIELD_CLASS = "field";
 
 export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
   const [state, formAction, pending] = useActionState(
@@ -23,7 +22,7 @@ export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
   return (
     <form
       action={formAction}
-      className="grid gap-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950 md:grid-cols-4"
+      className="ui-card grid gap-4 md:grid-cols-4"
     >
       <div className="flex flex-col gap-1.5">
         <label htmlFor="provento-ticker" className="text-sm font-medium">
@@ -96,7 +95,7 @@ export function AddProventoForm({ defaultDate }: { defaultDate: string }) {
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-70 md:w-48"
+          className="btn-primary md:w-48"
         >
           {pending ? "Salvando..." : "Registrar provento"}
         </button>

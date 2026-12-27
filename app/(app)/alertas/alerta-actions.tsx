@@ -34,7 +34,7 @@ export function PauseAlertaButton(props: AlertaButtonProps) {
         disabled={pending}
         aria-label={`Pausar alerta ${alertaNome(props)}`}
         aria-describedby={state.error ? errorId : undefined}
-        className="rounded-lg px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-70 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        className="btn-ghost disabled:opacity-70"
       >
         {pending ? "Pausando..." : "Pausar"}
       </button>
@@ -66,13 +66,13 @@ export function ReactivateAlertaButton(props: AlertaButtonProps) {
         disabled={pending}
         aria-label={`Reativar alerta ${alertaNome(props)}`}
         aria-describedby={`${hintId}${state.error ? ` ${errorId}` : ""}${state.message ? ` ${messageId}` : ""}`}
-        className="rounded-lg px-2 py-1 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-70 dark:text-emerald-400 dark:hover:bg-emerald-950"
+        className="btn-ghost text-accent disabled:opacity-70"
       >
         {pending ? "Reativando..." : "Reativar"}
       </button>
       <p
         id={hintId}
-        className="max-w-56 text-right text-xs text-zinc-600 dark:text-zinc-300"
+        className="max-w-56 text-right text-xs text-muted"
       >
         Se o preço já passou do alvo, ele dispara na próxima avaliação.
       </p>
@@ -110,7 +110,7 @@ export function DeleteAlertaButton(props: AlertaButtonProps) {
         disabled={pending}
         aria-label={`Excluir alerta ${alertaNome(props)}`}
         aria-describedby={state.error ? errorId : undefined}
-        className="rounded-lg px-2 py-1 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-70 dark:text-rose-400 dark:hover:bg-rose-950"
+        className="btn-danger disabled:opacity-70"
       >
         {pending ? "Excluindo..." : "Excluir"}
       </button>

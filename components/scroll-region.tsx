@@ -9,7 +9,7 @@ export function ScrollRegion({
 }) {
   return (
     <div
-      className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface"
       tabIndex={0}
       role="region"
       aria-label={label}

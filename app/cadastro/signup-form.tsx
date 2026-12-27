@@ -8,8 +8,7 @@ import { useActionState } from "react";
 const initialState: AuthFormState = {};
 const ERROR_ID = "cadastro-error";
 const MESSAGE_ID = "cadastro-message";
-const FIELD_CLASS =
-  "h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base ring-emerald-600 focus:ring-2 dark:border-zinc-700 dark:bg-zinc-950";
+const FIELD_CLASS = "field";
 
 export function SignupForm() {
   const [state, formAction, pending] = useActionState(signup, initialState);
@@ -63,13 +62,13 @@ export function SignupForm() {
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 h-11 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-70"
+        className="btn-primary mt-2"
       >
         {pending ? "Criando conta..." : "Criar conta"}
       </button>
-      <p className="text-center text-xs leading-5 text-zinc-600 dark:text-zinc-300">
+      <p className="text-center text-xs leading-5 text-muted">
         Já tem conta?{" "}
-        <Link href="/login" className="font-medium text-emerald-700 dark:text-emerald-400">
+        <Link href="/login" className="link-accent">
           Entrar
         </Link>
       </p>

@@ -26,13 +26,11 @@ export function MarketWorkspace({
   selectedTicker,
   list,
   chart,
-  summary,
 }: {
   tickers: string[];
   selectedTicker: string | null;
   list: ReactNode;
   chart: ReactNode;
-  summary: ReactNode;
 }) {
   const router = useRouter();
 
@@ -72,19 +70,14 @@ export function MarketWorkspace({
   }, [router, selectedTicker, tickers]);
 
   return (
-    <div className="grid min-w-0 gap-4 overflow-x-hidden lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_minmax(0,16rem)]">
+    <div className="page-grid min-w-0 overflow-x-hidden">
       <section
         id="market-list"
-        className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950"
+        className="ui-card span-md-4 span-xl-3 min-w-0"
       >
         {list}
       </section>
-      <section className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
-        {chart}
-      </section>
-      <section className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
-        {summary}
-      </section>
+      <section className="ui-card span-md-8 span-xl-9 min-w-0">{chart}</section>
     </div>
   );
 }

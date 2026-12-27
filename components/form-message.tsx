@@ -11,10 +11,7 @@ export function FormMessage({
   tone = "error",
   className = "",
 }: FormMessageProps) {
-  const toneClass =
-    tone === "error"
-      ? "text-rose-700 dark:text-rose-400"
-      : "text-emerald-800 dark:text-emerald-300";
+  const toneClass = tone === "error" ? "text-down" : "text-up";
 
   return (
     <p

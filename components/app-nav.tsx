@@ -2,52 +2,41 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogoutButton } from "@/components/logout-button";
+import { APP_LINKS, isNavActive } from "@/components/nav-links";
 
-const LINKS = [
-  { href: "/dashboard", label: "Painel" },
-  { href: "/carteira", label: "Carteira" },
-  { href: "/historico", label: "Histórico" },
-  { href: "/analise", label: "Análise" },
-  { href: "/mercado", label: "Mercado" },
-  { href: "/alertas", label: "Alertas" },
-] as const;
+const ICONS: Record<(typeof APP_LINKS)[number]["href"], string> = {
+  "/dashboard": "▣",
+  "/carteira": "▤",
+  "/historico": "☰",
+  "/analise": "◔",
+  "/mercado": "◉",
+  "/alertas": "⚑",
+};
 
-function isActive(pathname: string, href: string) {
-  if (href === "/mercado") {
-    return pathname === "/mercado" || pathname.startsWith("/ativo/");
-  }
-
-  return pathname === href;
-}
-
-export function AppNav() {
+export function AppNav({ collapsed = false }: { collapsed?: boolean }) {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="Principal"
-      className="flex flex-wrap items-center gap-1 text-sm font-medium"
-    >
-      {LINKS.map((link) => {
-        const active = isActive(pathname, link.href);
+    <nav aria-label="Principal" className="flex flex-col gap-1">
+      {APP_LINKS.map((link) => {
+        const active = isNavActive(pathname, link.href);
 
         return (
           <Link
             key={link.href}
             href={link.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-full px-3 py-1.5 ${
-              active
-                ? "bg-emerald-700 text-white"
-                : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            }`}
+            aria-label={collapsed ? link.label : undefined}
+            title={collapsed ? link.label : undefined}
+            className="nav-link"
           >
-            {link.label}
+            <span aria-hidden="true">{ICONS[link.href]}</span>
+            <span className={`sidebar-label ${collapsed ? "sr-only" : ""}`.trim()}>
+              {link.label}
+            </span>
           </Link>
         );
       })}
-      <LogoutButton />
     </nav>
   );
 }

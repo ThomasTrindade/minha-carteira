@@ -32,7 +32,7 @@ export function DeleteOperacaoButton({
         disabled={pending}
         aria-label={`Excluir operação ${ticker} de ${data}`}
         aria-describedby={state.error ? errorId : undefined}
-        className="rounded-lg px-2 py-1 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-70 dark:text-rose-400 dark:hover:bg-rose-950"
+        className="btn-danger disabled:opacity-70"
       >
         {pending ? "Excluindo..." : "Excluir"}
       </button>

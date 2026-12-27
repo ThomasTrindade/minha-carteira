@@ -18,7 +18,7 @@ const FATIA_CORES = [
   "#7c3aed",
   "#e11d48",
   "#0f766e",
-  "#4f46e5",
+  "#818cf8",
   "#ca8a04",
 ];
 
@@ -30,7 +30,7 @@ function fatiaCor(index: number) {
   return FATIA_CORES[index % FATIA_CORES.length];
 }
 
-function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
+export function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
   const circumference = 2 * Math.PI * DONUT_RADIUS;
   const slices = useMemo(() => {
     return fatias.map((fatia, index) => {
@@ -50,7 +50,7 @@ function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
 
   if (fatias.length === 0) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-300">
+      <p className="text-sm text-muted">
         Nenhuma posição com cotação para montar a alocação.
       </p>
     );
@@ -76,7 +76,7 @@ function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
           cy={DONUT_SIZE / 2}
           r={DONUT_RADIUS}
           fill="none"
-          className="stroke-zinc-200 dark:stroke-zinc-800"
+          className="stroke-border"
           strokeWidth={DONUT_STROKE}
         />
         {slices.map((slice) => (
@@ -108,7 +108,7 @@ function AlocacaoChart({ fatias }: { fatias: FatiaAlocacao[] }) {
               />
               {slice.ticker}
             </span>
-            <span className="tabular-nums text-zinc-600 dark:text-zinc-300">
+            <span className="tabular-nums text-muted">
               {formatCurrency(slice.valor)} ·{" "}
               {percentFormatter.format(slice.percentual)}
             </span>
@@ -131,28 +131,24 @@ export function AnaliseCharts({
   custoIndisponivel: boolean;
 }) {
   return (
-    <section className="grid gap-4 xl:grid-cols-2">
-      <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
-          Alocação por ativo
-        </h2>
-        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">
+    <section className="page-grid">
+      <article className="ui-card span-md-6">
+        <h2 className="text-sm font-medium text-muted">Alocação por ativo</h2>
+        <p className="reading mt-1 text-xs text-muted">
           Valor de mercado das posições com cotação.
         </p>
         {notaSemCotacao ? (
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
-            {notaSemCotacao}
-          </p>
+          <p className="mt-2 text-sm text-muted">{notaSemCotacao}</p>
         ) : null}
         <div className="mt-4">
           <AlocacaoChart fatias={fatias} />
         </div>
       </article>
-      <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
+      <article className="ui-card span-md-6">
+        <h2 className="text-sm font-medium text-muted">
           Valor investido (custo)
         </h2>
-        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">
+        <p className="reading mt-1 text-xs text-muted">
           Acumulado das compras menos o custo das vendas. Não é valor de
           mercado.
         </p>

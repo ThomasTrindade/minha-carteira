@@ -17,14 +17,12 @@ function formatChartDate(value: string) {
 }
 
 function readChartTheme() {
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-
   return {
-    background: dark ? "#09090b" : "#ffffff",
-    text: dark ? "#d4d4d8" : "#3f3f46",
-    grid: dark ? "#27272a" : "#e4e4e7",
-    border: dark ? "#3f3f46" : "#d4d4d8",
-    line: dark ? "#34d399" : "#047857",
+    background: "#141c25",
+    text: "#c3ced8",
+    grid: "#6b7c8d",
+    border: "#6b7c8d",
+    line: "#2dd4bf",
   };
 }
 
@@ -91,33 +89,14 @@ export function CustoChart({
     chart.timeScale().fitContent();
     prepareChartAccessibility(container);
 
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const syncTheme = () => {
-      const nextTheme = readChartTheme();
-      chart.applyOptions({
-        layout: {
-          background: { type: ColorType.Solid, color: nextTheme.background },
-          textColor: nextTheme.text,
-        },
-        grid: {
-          vertLines: { color: nextTheme.grid },
-          horzLines: { color: nextTheme.grid },
-        },
-      });
-      series.applyOptions({ color: nextTheme.line });
-    };
-
-    media.addEventListener("change", syncTheme);
-
     return () => {
-      media.removeEventListener("change", syncTheme);
       chart.remove();
     };
   }, [indisponivel, pontos]);
 
   if (indisponivel) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-300">
+      <p className="text-sm text-muted">
         A evolução do custo precisa do histórico de operações no banco.
       </p>
     );
@@ -125,7 +104,7 @@ export function CustoChart({
 
   if (pontos.length === 0) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-300">
+      <p className="text-sm text-muted">
         Sem operações para montar a evolução do custo.
       </p>
     );
@@ -137,12 +116,12 @@ export function CustoChart({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-zinc-600 dark:text-zinc-300">{chartLabel}</p>
+      <p className="text-sm text-muted">{chartLabel}</p>
       <div
         ref={containerRef}
         role="img"
         aria-label={chartLabel}
-        className="w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+        className="w-full overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface"
         style={{ height: CHART_HEIGHT_PX }}
       />
       <table className="sr-only">

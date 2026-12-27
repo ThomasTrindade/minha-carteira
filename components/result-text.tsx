@@ -8,11 +8,7 @@ type ResultTextProps = {
 };
 
 export function getResultTone(value: number) {
-  return value > 0
-    ? "text-emerald-700 dark:text-emerald-400"
-    : value < 0
-      ? "text-rose-700 dark:text-rose-400"
-      : "text-zinc-600 dark:text-zinc-300";
+  return value > 0 ? "text-up" : value < 0 ? "text-down" : "text-muted";
 }
 
 export function getResultLabel(value: number) {

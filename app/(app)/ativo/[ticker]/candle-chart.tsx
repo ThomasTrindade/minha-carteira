@@ -59,21 +59,19 @@ const INDICATOR_BUTTONS: Array<{
 ];
 
 function readChartTheme() {
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-
   return {
-    background: dark ? "#09090b" : "#ffffff",
-    text: dark ? "#d4d4d8" : "#3f3f46",
-    grid: dark ? "#27272a" : "#e4e4e7",
-    border: dark ? "#3f3f46" : "#d4d4d8",
-    up: "#059669",
-    down: "#e11d48",
-    sma9: dark ? "#38bdf8" : "#0284c7",
-    sma21: dark ? "#fbbf24" : "#d97706",
-    bollinger: dark ? "#a78bfa" : "#7c3aed",
-    rsi: dark ? "#22d3ee" : "#0e7490",
-    macd: dark ? "#60a5fa" : "#2563eb",
-    signal: dark ? "#fb7185" : "#e11d48",
+    background: "#141c25",
+    text: "#c3ced8",
+    grid: "#6b7c8d",
+    border: "#6b7c8d",
+    up: "#34d399",
+    down: "#fb7185",
+    sma9: "#38bdf8",
+    sma21: "#fbbf24",
+    bollinger: "#a78bfa",
+    rsi: "#22d3ee",
+    macd: "#60a5fa",
+    signal: "#fb7185",
   };
 }
 
@@ -116,8 +114,8 @@ function toHistogramData(
 
 function toggleButtonClass(selected: boolean) {
   return selected
-    ? "rounded-full bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white"
-    : "rounded-full border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800";
+    ? "rounded-full bg-accent-strong px-3 py-1.5 text-sm font-medium text-white"
+    : "rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-surface-raised";
 }
 
 const LAST_CANDLE_COUNT = 8;
@@ -421,32 +419,14 @@ export function CandleChart({
     chart.timeScale().fitContent();
     prepareChartAccessibility(container);
 
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const syncTheme = () => {
-      const nextTheme = readChartTheme();
-      chart.applyOptions({
-        layout: {
-          background: { type: ColorType.Solid, color: nextTheme.background },
-          textColor: nextTheme.text,
-        },
-        grid: {
-          vertLines: { color: nextTheme.grid },
-          horzLines: { color: nextTheme.grid },
-        },
-      });
-    };
-
-    media.addEventListener("change", syncTheme);
-
     return () => {
-      media.removeEventListener("change", syncTheme);
       chart.remove();
     };
   }, [indicators, seriesReady, toggles, visibleCandles]);
 
   if (!isChartReadySeries(candles)) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-300">
+      <p className="text-sm text-muted">
         Histórico indisponível
       </p>
     );
@@ -456,7 +436,7 @@ export function CandleChart({
 
   if (!seriesReady || !lastCandle) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-300">
+      <p className="text-sm text-muted">
         Histórico indisponível
       </p>
     );
@@ -501,7 +481,7 @@ export function CandleChart({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
+        <h3 className="text-sm font-medium text-muted">
           Período
         </h3>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -523,7 +503,7 @@ export function CandleChart({
         </div>
       </div>
       <div>
-        <h3 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
+        <h3 className="text-sm font-medium text-muted">
           Indicadores
         </h3>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -549,13 +529,13 @@ export function CandleChart({
           })}
         </div>
       </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-300">{chartLabel}.</p>
+      <p className="text-sm text-muted">{chartLabel}.</p>
       {toggles.sma9 ||
       toggles.sma21 ||
       toggles.bollinger ||
       toggles.rsi ||
       toggles.macd ? (
-        <ul className="flex flex-col gap-1 text-sm text-zinc-600 dark:text-zinc-300">
+        <ul className="flex flex-col gap-1 text-sm text-muted">
           {toggles.sma9 ? (
             <li>
               SMA 9:{" "}
@@ -598,11 +578,11 @@ export function CandleChart({
           ref={containerRef}
           role="img"
           aria-label={chartLabel}
-          className="w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+          className="w-full overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface"
           style={{ height: chartHeight }}
         />
       ) : (
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">
+        <p className="text-sm text-muted">
           Histórico indisponível
         </p>
       )}

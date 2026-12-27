@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LoadingStatus } from "@/components/loading-status";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
@@ -28,12 +28,12 @@ async function CarteiraContent() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Carteira</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+        <p className="reading mt-1 text-sm text-muted">
           Quantidade e preço médio vêm do histórico de operações. A cotação vem
           do mercado, com atraso.{" "}
           <Link
             href="/historico"
-            className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+            className="link-accent"
           >
             Registrar compra ou venda
           </Link>
@@ -49,7 +49,7 @@ async function CarteiraContent() {
               Posições da carteira com quantidade, preço médio, cotação,
               resultado e variação
             </caption>
-            <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Ticker
@@ -76,7 +76,7 @@ async function CarteiraContent() {
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-4 py-8 text-center text-zinc-600 dark:text-zinc-300"
+                    className="px-4 py-8 text-center text-muted"
                   >
                     Nenhuma posição ainda. Registre uma compra no histórico.
                   </td>
@@ -86,7 +86,7 @@ async function CarteiraContent() {
                   const quoted = hasQuote(position);
                   const metrics = quoted ? getPositionMetrics(position) : null;
                   const missingQuote = (
-                    <span className="text-zinc-600 dark:text-zinc-300">
+                    <span className="text-muted">
                       Sem cotação
                     </span>
                   );
@@ -94,12 +94,12 @@ async function CarteiraContent() {
                   return (
                     <tr
                       key={position.id}
-                      className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-900"
+                      className="table-row last:border-b-0"
                     >
                       <td className="px-4 py-3 font-semibold">
                         <Link
                           href={`/ativo/${position.ticker}`}
-                          className="text-emerald-700 hover:underline dark:text-emerald-400"
+                          className="link-accent"
                         >
                           {position.ticker}
                         </Link>
@@ -144,7 +144,9 @@ async function CarteiraContent() {
 
 export default function CarteiraPage() {
   return (
-    <Suspense fallback={<LoadingStatus>Carregando carteira...</LoadingStatus>}>
+    <Suspense
+      fallback={<PageSkeleton label="Carregando carteira..." variant="table" />}
+    >
       <CarteiraContent />
     </Suspense>
   );

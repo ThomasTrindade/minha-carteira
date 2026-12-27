@@ -4,7 +4,7 @@ export function QuotesFallbackNotice({ show }: { show: boolean }) {
   }
 
   return (
-    <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+    <p role="status" className="reading text-sm text-warning">
       Algumas cotações não puderam ser atualizadas. Esses ativos aparecem como
       Sem cotação.
     </p>

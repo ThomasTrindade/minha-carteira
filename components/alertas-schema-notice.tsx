@@ -4,7 +4,7 @@ export function AlertasSchemaNotice({ show }: { show: boolean }) {
   }
 
   return (
-    <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+    <p role="status" className="reading text-sm text-warning">
       Os alertas ainda não estão no banco. No SQL Editor, rode só o bloco de
       alertas de supabase/schema.sql.
     </p>

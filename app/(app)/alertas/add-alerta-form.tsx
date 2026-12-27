@@ -9,8 +9,7 @@ import { useActionState } from "react";
 
 const initialState: AlertaFormState = {};
 const ERROR_ID = "alerta-error";
-const FIELD_CLASS =
-  "h-11 rounded-lg border border-zinc-300 bg-white px-3 text-base ring-emerald-600 focus:ring-2 disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-950";
+const FIELD_CLASS = "field disabled:opacity-70";
 
 export function AddAlertaForm({
   tickers,
@@ -27,7 +26,7 @@ export function AddAlertaForm({
   return (
     <form
       action={formAction}
-      className="grid gap-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950 md:grid-cols-4"
+      className="ui-card grid gap-4 md:grid-cols-4"
     >
       <div className="flex flex-col gap-1.5">
         <label htmlFor="alerta-ticker" className="text-sm font-medium">
@@ -91,13 +90,13 @@ export function AddAlertaForm({
         <button
           type="submit"
           disabled={blocked}
-          className="h-11 rounded-lg bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-70"
+          className="btn-primary"
         >
           {pending ? "Salvando..." : "Criar alerta"}
         </button>
       </div>
       {tickers.length === 0 ? (
-        <p className="text-sm text-zinc-600 md:col-span-4 dark:text-zinc-300">
+        <p className="text-sm text-muted md:col-span-4">
           Inclua um ticker na carteira ou na watchlist para criar um alerta.
         </p>
       ) : null}

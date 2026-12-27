@@ -6,7 +6,7 @@ import {
 } from "@/app/(app)/alertas/alerta-actions";
 import { AddAlertaForm } from "@/app/(app)/alertas/add-alerta-form";
 import { AlertasSchemaNotice } from "@/components/alertas-schema-notice";
-import { LoadingStatus } from "@/components/loading-status";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { ScrollRegion } from "@/components/scroll-region";
 import {
   estadoAlerta,
@@ -56,7 +56,7 @@ async function AlertasContent() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Alertas</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+        <p className="reading mt-1 text-sm text-muted">
           Alertas são verificados com cotações de até 30 minutos de atraso,
           quando você abre Painel, Carteira ou Mercado.
         </p>
@@ -72,7 +72,7 @@ async function AlertasContent() {
             <caption className="sr-only">
               Alertas de preço com ticker, condição, alvo, estado e ações
             </caption>
-            <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Ticker
@@ -96,7 +96,7 @@ async function AlertasContent() {
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-4 py-8 text-center text-zinc-600 dark:text-zinc-300"
+                    className="px-4 py-8 text-center text-muted"
                   >
                     Os alertas ficam disponíveis depois do SQL no banco.
                   </td>
@@ -105,7 +105,7 @@ async function AlertasContent() {
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-4 py-8 text-center text-zinc-600 dark:text-zinc-300"
+                    className="px-4 py-8 text-center text-muted"
                   >
                     Nenhum alerta ainda.
                   </td>
@@ -134,12 +134,12 @@ async function AlertasContent() {
                   return (
                     <tr
                       key={alerta.id}
-                      className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-900"
+                      className="table-row last:border-b-0"
                     >
                       <td className="px-4 py-3 font-semibold">
                         {alerta.ticker}
                         {soWatchlist ? (
-                          <p className="mt-1 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                          <p className="mt-1 text-xs font-normal text-muted">
                             Avaliado em /mercado
                           </p>
                         ) : null}
@@ -173,7 +173,9 @@ async function AlertasContent() {
 
 export default function AlertasPage() {
   return (
-    <Suspense fallback={<LoadingStatus>Carregando alertas...</LoadingStatus>}>
+    <Suspense
+      fallback={<PageSkeleton label="Carregando alertas..." variant="table" />}
+    >
       <AlertasContent />
     </Suspense>
   );

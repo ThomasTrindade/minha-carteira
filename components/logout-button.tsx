@@ -1,13 +1,22 @@
 import { logout } from "@/app/auth/actions";
 
-export function LogoutButton() {
+export function LogoutButton({
+  collapsed = false,
+}: {
+  collapsed?: boolean;
+}) {
   return (
     <form action={logout}>
       <button
         type="submit"
-        className="rounded-full px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        className="nav-link w-full"
+        aria-label="Sair"
+        title={collapsed ? "Sair" : undefined}
       >
-        Sair
+        <span aria-hidden="true">⎋</span>
+        <span className={`sidebar-label ${collapsed ? "sr-only" : ""}`.trim()}>
+          Sair
+        </span>
       </button>
     </form>
   );

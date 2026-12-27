@@ -3,7 +3,8 @@ import { AddOperacaoForm } from "@/app/(app)/historico/add-operacao-form";
 import { DeleteOperacaoButton } from "@/app/(app)/historico/delete-operacao-button";
 import { TickerFilter } from "@/app/(app)/historico/ticker-filter";
 import { FormMessage } from "@/components/form-message";
-import { LoadingStatus } from "@/components/loading-status";
+import { PageSkeleton } from "@/components/page-skeleton";
+import { UiCard } from "@/components/ui-card";
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
 import { ResultText } from "@/components/result-text";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -48,24 +49,24 @@ async function HistoricoContent({ searchParams }: HistoricoPageProps) {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Histórico</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+        <p className="reading mt-1 text-sm text-muted">
           Compras e vendas da carteira. A posição e o preço médio saem deste
           histórico.
         </p>
       </div>
       <OperacoesSchemaNotice show={unavailable} />
-      <article className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
+      <UiCard>
+        <h2 className="text-sm font-medium text-muted">
           Resultado realizado
         </h2>
         <p className="mt-3 text-2xl font-semibold tracking-tight">
           <ResultText value={realizado} showLabel />
         </p>
-        <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">
+        <p className="reading mt-2 text-xs text-muted">
           Soma das vendas: (preço da venda − preço médio antes da venda) ×
           quantidade.
         </p>
-      </article>
+      </UiCard>
       <AddOperacaoForm defaultDate={hojeSaoPaulo()} />
       <TickerFilter
         ticker={filtroInvalido ? filtro : tickerFiltro}
@@ -84,7 +85,7 @@ async function HistoricoContent({ searchParams }: HistoricoPageProps) {
             <caption className="sr-only">
               Histórico de compras e vendas
             </caption>
-            <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Data
@@ -111,7 +112,7 @@ async function HistoricoContent({ searchParams }: HistoricoPageProps) {
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-4 py-8 text-center text-zinc-600 dark:text-zinc-300"
+                    className="px-4 py-8 text-center text-muted"
                   >
                     {tickerFiltro
                       ? "Nenhuma operação para este ticker."
@@ -125,7 +126,7 @@ async function HistoricoContent({ searchParams }: HistoricoPageProps) {
                   return (
                     <tr
                       key={operacao.id}
-                      className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-900"
+                      className="table-row last:border-b-0"
                     >
                       <td className="px-4 py-3 tabular-nums">{data}</td>
                       <td className="px-4 py-3 font-semibold">
@@ -159,7 +160,11 @@ async function HistoricoContent({ searchParams }: HistoricoPageProps) {
 
 export default function HistoricoPage({ searchParams }: HistoricoPageProps) {
   return (
-    <Suspense fallback={<LoadingStatus>Carregando histórico...</LoadingStatus>}>
+    <Suspense
+      fallback={
+        <PageSkeleton label="Carregando histórico..." variant="table" />
+      }
+    >
       <HistoricoContent searchParams={searchParams} />
     </Suspense>
   );

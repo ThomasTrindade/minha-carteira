@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CandleChart } from "@/app/(app)/ativo/[ticker]/candle-chart";
+import {
+  IbovCompareSection,
+  IbovCompareSkeleton,
+} from "@/app/(app)/ativo/[ticker]/ibov-compare-section";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { UiCard } from "@/components/ui-card";
 import { getTickerHistory } from "@/lib/history";
@@ -54,12 +58,17 @@ async function AtivoContent({ params }: AtivoPageProps) {
         </p>
       </div>
       {history.status === "ok" ? (
-        <UiCard as="section" className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold tracking-tight">
-            Gráfico e indicadores
-          </h2>
-          <CandleChart candles={history.candles} ticker={ticker} />
-        </UiCard>
+        <>
+          <UiCard as="section" className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold tracking-tight">
+              Gráfico e indicadores
+            </h2>
+            <CandleChart candles={history.candles} ticker={ticker} />
+          </UiCard>
+          <Suspense fallback={<IbovCompareSkeleton />}>
+            <IbovCompareSection ticker={ticker} candles={history.candles} />
+          </Suspense>
+        </>
       ) : (
         <p className="text-sm text-muted">
           {history.status === "not_in_list"

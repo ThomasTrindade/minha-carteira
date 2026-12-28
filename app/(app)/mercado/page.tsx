@@ -8,6 +8,7 @@ import { AnimatedNumber } from "@/components/animated-number";
 import { GridItem, PageGrid } from "@/components/page-grid";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
+import { IbovFaixa, IbovFaixaSkeleton } from "@/components/ibov-faixa";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -305,12 +306,17 @@ async function MercadoContent({ searchParams }: MercadoPageProps) {
 
 export default function MercadoPage({ searchParams }: MercadoPageProps) {
   return (
-    <Suspense
-      fallback={
-        <PageSkeleton label="Carregando mercado..." variant="mercado" />
-      }
-    >
-      <MercadoContent searchParams={searchParams} />
-    </Suspense>
+    <div className="flex min-w-0 flex-col gap-6">
+      <Suspense fallback={<IbovFaixaSkeleton />}>
+        <IbovFaixa />
+      </Suspense>
+      <Suspense
+        fallback={
+          <PageSkeleton label="Carregando mercado..." variant="mercado" />
+        }
+      >
+        <MercadoContent searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }

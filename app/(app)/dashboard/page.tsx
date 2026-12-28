@@ -5,6 +5,7 @@ import { AnimatedNumber } from "@/components/animated-number";
 import { GridItem, PageGrid } from "@/components/page-grid";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
+import { IbovFaixa, IbovFaixaSkeleton } from "@/components/ibov-faixa";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -213,8 +214,13 @@ async function DashboardContent() {
 
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<PageSkeleton label="Carregando painel..." />}>
-      <DashboardContent />
-    </Suspense>
+    <div className="flex flex-col gap-6">
+      <Suspense fallback={<IbovFaixaSkeleton />}>
+        <IbovFaixa />
+      </Suspense>
+      <Suspense fallback={<PageSkeleton label="Carregando painel..." />}>
+        <DashboardContent />
+      </Suspense>
+    </div>
   );
 }

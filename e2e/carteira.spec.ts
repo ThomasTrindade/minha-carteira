@@ -10,6 +10,7 @@ import {
 
 const PRECO_MEDIO = /R\$\s*32,50/;
 const COTACAO_MOCK = /R\$\s*20,00/;
+const IBOV_PONTOS_MOCK = /128\.450,32 pontos/;
 
 async function registrarCompra(page: Parameters<typeof login>[0]) {
   await page.goto("/historico");
@@ -43,6 +44,40 @@ test("sanidade: o mock da brapi devolve a cotação fixa de TEST3", async ({
     row.getByRole("cell").nth(3),
     "O mock da brapi não está ativo: TEST3 deveria cotar R$ 20,00. Confira E2E_MOCK_BRAPI=1 no servidor de teste e se o processo não está em produção (NODE_ENV/VERCEL_ENV).",
   ).toHaveText(COTACAO_MOCK);
+
+  await page.goto("/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Painel", exact: true }),
+  ).toBeVisible();
+  const faixa = page.getByRole("region", { name: "Ibovespa" });
+  await expect(faixa.getByText(IBOV_PONTOS_MOCK)).toBeVisible();
+  await expect(faixa.getByText("+1,25%")).toBeVisible();
+  await expect(faixa.getByText("Alta")).toBeVisible();
+  await expect(
+    faixa.getByText("Atualizado às 17:30, atraso de até 30 min"),
+  ).toBeVisible();
+
+  await page.goto("/mercado");
+  await expect(
+    page.getByRole("heading", { name: "Mercado", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Ibovespa" }).getByText(IBOV_PONTOS_MOCK),
+  ).toBeVisible();
+
+  await page.goto(`/ativo/${TEST_TICKER}`);
+  await expect(
+    page.getByRole("heading", { name: TEST_TICKER, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Ativo vs. Ibovespa", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Diferença final: -2,00 p.p.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /Ativo vs\. Ibovespa nos últimos 3 meses/ }),
+  ).toBeVisible();
 });
 
 test("login com senha errada mostra mensagem genérica", async ({ page }) => {

@@ -7,6 +7,7 @@ export const CHART_THEME = {
   down: "#fb7185",
   muted: "#c3ced8",
   accent: "#2dd4bf",
+  warning: "#fbbf24",
   surface: "#141c25",
 } as const;
 

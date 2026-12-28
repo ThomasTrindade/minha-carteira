@@ -14,7 +14,7 @@ import {
 import { isE2eBrapiNetworkBlocked, isE2eMockBrapi } from "@/lib/e2e-mock";
 import { isValidTicker, normalizeTicker } from "@/lib/ticker";
 import { requireUser } from "@/lib/supabase/auth";
-import { userCanAccessTicker } from "@/lib/watchlist";
+import { userCanViewTickerPage } from "@/lib/watchlist";
 
 const E2E_MOCK_CANDLES: Candle[] = [
   {
@@ -270,7 +270,7 @@ export async function getTickerHistory(rawTicker: string): Promise<HistoryResult
     return { status: "unavailable" };
   }
 
-  const allowed = await userCanAccessTicker(ticker);
+  const allowed = await userCanViewTickerPage(ticker);
 
   if (!allowed) {
     return { status: "not_in_list" };

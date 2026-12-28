@@ -69,12 +69,16 @@ async function AtivoContent({ params }: AtivoPageProps) {
             <IbovCompareSection ticker={ticker} candles={history.candles} />
           </Suspense>
         </>
-      ) : (
+      ) : history.status === "not_in_list" ? (
         <p className="text-sm text-muted">
-          {history.status === "not_in_list"
-            ? "Ativo não encontrado na sua carteira ou watchlist"
-            : "Histórico indisponível"}
+          Ativo não encontrado na sua carteira, na sua watchlist ou na lista de
+          mercado.{" "}
+          <Link href="/mercado" className="link-accent">
+            Ir para o Mercado
+          </Link>
         </p>
+      ) : (
+        <p className="text-sm text-muted">Histórico indisponível</p>
       )}
       <p className="text-xs text-muted">
         Dados com atraso, apenas informativo

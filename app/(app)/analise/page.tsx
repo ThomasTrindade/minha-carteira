@@ -23,6 +23,8 @@ import {
 } from "@/lib/graficos";
 import { hojeSaoPaulo } from "@/lib/operacoes";
 import { getUserOperacoes } from "@/lib/operacoes-db";
+import { alocacaoPorSetor } from "@/lib/mercado-lista-regras";
+import { getSetoresDaCarteira } from "@/lib/mercado-lista";
 import { getUserPositions } from "@/lib/positions";
 import { formatCurrency } from "@/lib/portfolio";
 import { labelProventoTipo } from "@/lib/proventos";
@@ -55,6 +57,11 @@ async function AnaliseContent() {
   const hoje = hojeSaoPaulo();
   const ano = Number(hoje.slice(0, 4));
   const alocacao = alocacaoPorAtivo(positions);
+  const setores = await getSetoresDaCarteira(positions);
+  const alocacaoSetor =
+    setores.status === "ok"
+      ? alocacaoPorSetor(positions, setores.setorPorTicker)
+      : { fatias: [], total: 0, semCotacao: alocacao.semCotacao };
   let pontosCusto: ReturnType<typeof serieValorInvestido> = [];
 
   if (!operacoesUnavailable && !operacoesLeituraIndisponivel) {
@@ -165,8 +172,11 @@ async function AnaliseContent() {
       </section>
       <AnaliseCharts
         fatias={alocacao.fatias}
+        fatiasSetor={alocacaoSetor.fatias}
         pontos={pontosCusto}
         notaSemCotacao={notaCotacao}
+        notaLimiteSetor={setores.status === "ok" ? setores.notaLimite : null}
+        setoresIndisponiveis={setores.status !== "ok"}
         custoIndisponivel={custoIndisponivel}
       />
       <AnaliseChartsLazy

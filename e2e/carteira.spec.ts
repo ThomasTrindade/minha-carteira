@@ -64,6 +64,38 @@ test("sanidade: o mock da brapi devolve a cotação fixa de TEST3", async ({
   await expect(
     page.getByRole("region", { name: "Ibovespa" }).getByText(IBOV_PONTOS_MOCK),
   ).toBeVisible();
+  const mercadoHoje = page.getByRole("region", { name: "Mercado hoje" });
+  await expect(mercadoHoje).toBeVisible();
+  await expect(
+    mercadoHoje.getByRole("heading", {
+      name: "Maiores altas entre as 100 mais negociadas",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    mercadoHoje.getByRole("heading", {
+      name: "Maiores baixas entre as 100 mais negociadas",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    mercadoHoje.getByRole("link", { name: "ALTA1" }).first(),
+  ).toBeVisible();
+  await expect(mercadoHoje.getByText(/R\$\s*11,10/).first()).toBeVisible();
+  await expect(mercadoHoje.getByText("+5,50%").first()).toBeVisible();
+  await expect(
+    mercadoHoje.getByText("Atualizado às 17:30, atraso de até 30 min"),
+  ).toBeVisible();
+
+  await page.goto("/analise");
+  await expect(
+    page.getByRole("heading", { name: "Análise", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Alocação por setor", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("img", { name: /Alocação por setor/ })).toBeVisible();
+  await expect(page.getByText("Finanças")).toBeVisible();
 
   await page.goto(`/ativo/${TEST_TICKER}`);
   await expect(

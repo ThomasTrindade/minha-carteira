@@ -9,6 +9,10 @@ import { GridItem, PageGrid } from "@/components/page-grid";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { OperacoesSchemaNotice } from "@/components/operacoes-schema-notice";
 import { IbovFaixa, IbovFaixaSkeleton } from "@/components/ibov-faixa";
+import {
+  MercadoHoje,
+  MercadoHojeSkeleton,
+} from "@/app/(app)/mercado/mercado-hoje";
 import { QuotesFallbackNotice } from "@/components/quotes-fallback-notice";
 import { ResultText } from "@/components/result-text";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -309,6 +313,9 @@ export default function MercadoPage({ searchParams }: MercadoPageProps) {
     <div className="flex min-w-0 flex-col gap-6">
       <Suspense fallback={<IbovFaixaSkeleton />}>
         <IbovFaixa />
+      </Suspense>
+      <Suspense fallback={<MercadoHojeSkeleton />}>
+        <MercadoHoje />
       </Suspense>
       <Suspense
         fallback={

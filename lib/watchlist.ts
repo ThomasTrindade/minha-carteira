@@ -1,6 +1,8 @@
 import "server-only";
 
 import { isWatchlistSchemaError } from "@/lib/market-list";
+import { getTickersListaMercadoEmCache } from "@/lib/mercado-lista";
+import { podeAbrirPaginaAtivo } from "@/lib/mercado-lista-regras";
 import { userHasTicker } from "@/lib/positions";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -89,4 +91,18 @@ export async function userCanAccessTicker(ticker: string): Promise<boolean> {
   }
 
   return userHasWatchlistTicker(ticker);
+}
+
+export async function userCanViewTickerPage(ticker: string): Promise<boolean> {
+  const naCarteira = await userHasTicker(ticker);
+  const naWatchlist = naCarteira ? false : await userHasWatchlistTicker(ticker);
+  const tickersListaEmCache =
+    naCarteira || naWatchlist ? null : await getTickersListaMercadoEmCache();
+
+  return podeAbrirPaginaAtivo({
+    ticker,
+    naCarteira,
+    naWatchlist,
+    tickersListaEmCache,
+  });
 }
